@@ -13,8 +13,14 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE dayKey = :dayKey ORDER BY isCompleted ASC, createdAt DESC")
     fun observeTasksForDay(dayKey: String): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE dayKey = :dayKey")
-    suspend fun getTasksForDay(dayKey: String): List<TaskEntity>
+    @Query("SELECT * FROM tasks WHERE dayKey = :dayKey AND (ownerEmail = :ownerEmail OR ownerEmail = 'guest') ORDER BY isCompleted ASC, createdAt DESC")
+    fun observeTasksForUserAndDay(dayKey: String, ownerEmail: String): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks ORDER BY createdAt DESC")
+    suspend fun getAllTasks(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE todoistId = :todoistId LIMIT 1")
+    suspend fun findByTodoistId(todoistId: String): TaskEntity?
 
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun getById(id: Long): TaskEntity?
@@ -42,6 +48,9 @@ interface TaskDao {
 interface FocusSessionDao {
     @Query("SELECT * FROM focus_sessions ORDER BY endedAt DESC LIMIT 50")
     fun observeRecentSessions(): Flow<List<FocusSessionEntity>>
+
+    @Query("SELECT * FROM focus_sessions ORDER BY endedAt DESC")
+    suspend fun getAllSessions(): List<FocusSessionEntity>
 
     @Query("SELECT COALESCE(SUM(completedSeconds), 0) FROM focus_sessions WHERE dayKey = :dayKey")
     fun observeSecondsForDay(dayKey: String): Flow<Long>
@@ -78,6 +87,51 @@ interface RadioTrackDao {
 
     @Query("SELECT COUNT(*) FROM radio_tracks")
     suspend fun countAll(): Int
+}
+
+@Dao
+interface LocalAudioTrackDao {
+    @Query("SELECT * FROM local_audio_tracks ORDER BY addedAt DESC")
+    fun observeAll(): Flow<List<LocalAudioTrackEntity>>
+
+    @Query("SELECT * FROM local_audio_tracks WHERE id = :id")
+    suspend fun getById(id: Long): LocalAudioTrackEntity?
+
+    @Query("SELECT * FROM local_audio_tracks WHERE uriString = :uri LIMIT 1")
+    suspend fun findByUri(uri: String): LocalAudioTrackEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(track: LocalAudioTrackEntity): Long
+
+    @Update
+    suspend fun update(track: LocalAudioTrackEntity)
+
+    @Delete
+    suspend fun delete(track: LocalAudioTrackEntity)
+}
+
+@Dao
+interface YouTubeQueueDao {
+    @Query("SELECT * FROM youtube_queue ORDER BY addedAt DESC")
+    fun observeAll(): Flow<List<YouTubeQueueItemEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: YouTubeQueueItemEntity): Long
+
+    @Delete
+    suspend fun delete(item: YouTubeQueueItemEntity)
+}
+
+@Dao
+interface UserAccountDao {
+    @Query("SELECT * FROM user_accounts WHERE email = :email LIMIT 1")
+    suspend fun getByEmail(email: String): UserAccountEntity?
+
+    @Query("SELECT * FROM user_accounts ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<UserAccountEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(account: UserAccountEntity)
 }
 
 @Dao

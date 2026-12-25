@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -18,13 +19,16 @@ data class UserPrefs(
     val displayName: String = "",
     val language: String = "English",
     val ageConfirmed13Plus: Boolean = false,
-    val strawberryBalance: Int = 5, // Welcoming gift of 5 strawberries!
+    val strawberryBalance: Int = 5,
     val lifetimeStrawberriesEarned: Int = 5,
     val bestStreak: Int = 0,
     val isChillMode: Boolean = false,
     val activeRoomTheme: String = "GOLDEN",
     val selectedSceneId: String = "BRICK_DAWN",
     val autoSceneByMode: Boolean = false,
+    val liveAnimationEnabled: Boolean = true,
+    val minimalModeEnabled: Boolean = false,
+    val minimalSideRight: Boolean = true,
     val focusPresetMinutes: Int = 25,
     val breakPresetMinutes: Int = 5,
     val timerCompletionAlert: Boolean = true,
@@ -34,6 +38,11 @@ data class UserPrefs(
     val lastRadioTrackId: String = "golden_window",
     val seeded: Boolean = false,
     val lastDayKeySeen: String = "",
+    // Account & Todoist two-way sync
+    val activeUserEmail: String = "guest",
+    val activeUserProvider: String = "GUEST",
+    val todoistApiToken: String = "",
+    val todoistLastSyncAt: Long = 0L,
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -50,6 +59,9 @@ class UserPreferencesRepository(private val context: Context) {
         val ACTIVE_ROOM_THEME = stringPreferencesKey("active_room_theme")
         val SELECTED_SCENE_ID = stringPreferencesKey("selected_scene_id")
         val AUTO_SCENE_BY_MODE = booleanPreferencesKey("auto_scene_by_mode")
+        val LIVE_ANIMATION = booleanPreferencesKey("live_animation_enabled")
+        val MINIMAL_MODE = booleanPreferencesKey("minimal_mode_enabled")
+        val MINIMAL_SIDE_RIGHT = booleanPreferencesKey("minimal_side_right")
         val FOCUS_PRESET_MIN = intPreferencesKey("focus_preset_min")
         val BREAK_PRESET_MIN = intPreferencesKey("break_preset_min")
         val TIMER_ALERT = booleanPreferencesKey("timer_completion_alert")
@@ -59,6 +71,10 @@ class UserPreferencesRepository(private val context: Context) {
         val LAST_RADIO_TRACK = stringPreferencesKey("last_radio_track_id")
         val SEEDED = booleanPreferencesKey("seeded")
         val LAST_DAY_KEY = stringPreferencesKey("last_day_key_seen")
+        val ACTIVE_USER_EMAIL = stringPreferencesKey("active_user_email")
+        val ACTIVE_USER_PROVIDER = stringPreferencesKey("active_user_provider")
+        val TODOIST_API_TOKEN = stringPreferencesKey("todoist_api_token")
+        val TODOIST_LAST_SYNC = longPreferencesKey("todoist_last_sync_at")
     }
 
     val prefsFlow: Flow<UserPrefs> = context.dataStore.data.map { p ->
@@ -74,6 +90,9 @@ class UserPreferencesRepository(private val context: Context) {
             activeRoomTheme = p[Keys.ACTIVE_ROOM_THEME] ?: "GOLDEN",
             selectedSceneId = p[Keys.SELECTED_SCENE_ID] ?: "BRICK_DAWN",
             autoSceneByMode = p[Keys.AUTO_SCENE_BY_MODE] ?: false,
+            liveAnimationEnabled = p[Keys.LIVE_ANIMATION] ?: true,
+            minimalModeEnabled = p[Keys.MINIMAL_MODE] ?: false,
+            minimalSideRight = p[Keys.MINIMAL_SIDE_RIGHT] ?: true,
             focusPresetMinutes = p[Keys.FOCUS_PRESET_MIN] ?: 25,
             breakPresetMinutes = p[Keys.BREAK_PRESET_MIN] ?: 5,
             timerCompletionAlert = p[Keys.TIMER_ALERT] ?: true,
@@ -83,6 +102,10 @@ class UserPreferencesRepository(private val context: Context) {
             lastRadioTrackId = p[Keys.LAST_RADIO_TRACK] ?: "golden_window",
             seeded = p[Keys.SEEDED] ?: false,
             lastDayKeySeen = p[Keys.LAST_DAY_KEY] ?: "",
+            activeUserEmail = p[Keys.ACTIVE_USER_EMAIL] ?: "guest",
+            activeUserProvider = p[Keys.ACTIVE_USER_PROVIDER] ?: "GUEST",
+            todoistApiToken = p[Keys.TODOIST_API_TOKEN] ?: "",
+            todoistLastSyncAt = p[Keys.TODOIST_LAST_SYNC] ?: 0L,
         )
     }
 
@@ -93,6 +116,35 @@ class UserPreferencesRepository(private val context: Context) {
             p[Keys.LANGUAGE] = language
             p[Keys.AGE_CONFIRMED] = ageConfirmed
         }
+    }
+
+    suspend fun setActiveAccount(email: String, displayName: String, provider: String) {
+        context.dataStore.edit { p ->
+            p[Keys.ACTIVE_USER_EMAIL] = email.trim().lowercase()
+            p[Keys.ACTIVE_USER_PROVIDER] = provider
+            if (displayName.isNotBlank()) {
+                p[Keys.DISPLAY_NAME] = displayName.trim()
+            }
+            p[Keys.ONBOARDING_DONE] = true
+        }
+    }
+
+    suspend fun signOutToLogin() {
+        context.dataStore.edit { p ->
+            p[Keys.ACTIVE_USER_EMAIL] = "guest"
+            p[Keys.ACTIVE_USER_PROVIDER] = "GUEST"
+            p[Keys.ONBOARDING_DONE] = false
+        }
+    }
+
+    suspend fun setTodoistToken(token: String) {
+        context.dataStore.edit { p ->
+            p[Keys.TODOIST_API_TOKEN] = token.trim()
+        }
+    }
+
+    suspend fun setTodoistLastSyncAt(epochMillis: Long) {
+        context.dataStore.edit { p -> p[Keys.TODOIST_LAST_SYNC] = epochMillis }
     }
 
     suspend fun setSeeded(dayKey: String) {
@@ -128,6 +180,18 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setAutoSceneByMode(enabled: Boolean) {
         context.dataStore.edit { p -> p[Keys.AUTO_SCENE_BY_MODE] = enabled }
+    }
+
+    suspend fun setLiveAnimationEnabled(enabled: Boolean) {
+        context.dataStore.edit { p -> p[Keys.LIVE_ANIMATION] = enabled }
+    }
+
+    suspend fun setMinimalMode(enabled: Boolean) {
+        context.dataStore.edit { p -> p[Keys.MINIMAL_MODE] = enabled }
+    }
+
+    suspend fun setMinimalSideRight(rightSide: Boolean) {
+        context.dataStore.edit { p -> p[Keys.MINIMAL_SIDE_RIGHT] = rightSide }
     }
 
     suspend fun setTimerPresets(focusMin: Int, breakMin: Int) {

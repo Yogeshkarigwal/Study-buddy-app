@@ -62,7 +62,7 @@ import com.strawbie.study.R
 import com.strawbie.study.data.db.ShopItemEntity
 import com.strawbie.study.data.prefs.UserPrefs
 import com.strawbie.study.ui.components.GlassCard
-import com.strawbie.study.ui.theme.StrawberryBlush
+import com.strawbie.study.ui.theme.LocalStrawbieColors
 import kotlin.math.roundToInt
 
 /**
@@ -75,6 +75,7 @@ fun RoomInspectorScreen(
     placedItems: List<ShopItemEntity>,
     onExit: () -> Unit,
 ) {
+    val c = LocalStrawbieColors.current
     val context = LocalContext.current
     val activity = context as? Activity
 
@@ -82,13 +83,9 @@ fun RoomInspectorScreen(
         val previous = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose {
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            // Keep clean portrait default on return
-            if (previous != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED &&
-                previous != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            ) {
-                activity?.requestedOrientation = previous
-            }
+            activity?.requestedOrientation = previous.takeIf {
+                it != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            } ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
 
@@ -144,10 +141,10 @@ fun RoomInspectorScreen(
 
                 Surface(
                     shape = CircleShape,
-                    color = if (isSelected) StrawberryBlush else Color(0xCCFFF8F2),
+                    color = if (isSelected) c.accent else Color(0xCCFFF8F2),
                     border = BorderStroke(
                         width = if (isSelected) 2.dp else 1.5.dp,
-                        color = if (isSelected) Color.White else StrawberryBlush,
+                        color = if (isSelected) Color.White else c.accent,
                     ),
                     modifier = Modifier
                         .offset { IntOffset(x, y) }
@@ -220,7 +217,7 @@ fun RoomInspectorScreen(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = StrawberryBlush.copy(alpha = 0.2f),
+                            color = c.accent.copy(alpha = 0.2f),
                             modifier = Modifier.size(48.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -239,7 +236,7 @@ fun RoomInspectorScreen(
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = StrawberryBlush,
+                                    color = c.accent,
                                 ) {
                                     Text(
                                         text = "${item.category} · ${item.rarity}",
@@ -258,7 +255,7 @@ fun RoomInspectorScreen(
                             Text(
                                 text = "\"${item.flavorText}\"",
                                 fontSize = 11.sp,
-                                color = StrawberryBlush,
+                                color = c.accent,
                                 fontWeight = FontWeight.Medium,
                             )
                         }

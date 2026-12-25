@@ -263,11 +263,11 @@ class FocusTimerService : Service() {
             if (userPrefs.vibrateOnComplete) triggerGentleVibration()
             if (userPrefs.timerCompletionAlert) {
                 val rewardMsg = if (feedback.strawberriesAdded > 0) {
-                    "+${feedback.strawberriesAdded} Strawberry earned! Time for a ${current.breakTargetMinutes}m cozy break."
+                    "+${feedback.strawberriesAdded} ◈ Spark earned! Time for a ${current.breakTargetMinutes}m break."
                 } else {
-                    "Great focus block! Time for a ${current.breakTargetMinutes}m cozy break."
+                    "Focus block finished! Time for a ${current.breakTargetMinutes}m break."
                 }
-                showCompletionAlert("Focus Block Complete 🍓", rewardMsg)
+                showCompletionAlert("Focus Block Complete ◈", rewardMsg)
             }
             _events.emit(
                 TimerEvent.FocusCompleted(
@@ -292,7 +292,7 @@ class FocusTimerService : Service() {
             if (userPrefs.breakCompletionAlert) {
                 showCompletionAlert(
                     "Break Complete ☕",
-                    "Ready to return to your desk with Strawbie?",
+                    "Ready to jump back into Focus Lab?",
                 )
             }
             _events.emit(TimerEvent.BreakCompleted)

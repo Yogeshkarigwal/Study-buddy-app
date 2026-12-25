@@ -7,13 +7,15 @@ import androidx.room.PrimaryKey
 data class TaskEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
-    val emoji: String = "🍓",
+    val emoji: String = "⚡",
     val isCompleted: Boolean = false,
     val dayKey: String,
     val reminderMinutesOfDay: Int? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val completedAt: Long? = null,
     val rewardGranted: Boolean = false,
+    val todoistId: String? = null,
+    val ownerEmail: String = "guest",
 )
 
 @Entity(tableName = "focus_sessions")
@@ -44,6 +46,38 @@ data class RadioTrackEntity(
     val skips: Int = 0,
     val playedInCycle: Boolean = false,
     val lastPlayedAt: Long = 0L,
+)
+
+@Entity(tableName = "local_audio_tracks")
+data class LocalAudioTrackEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val artist: String = "Local Library",
+    val uriString: String,
+    val durationMs: Long = 0L,
+    val likes: Int = 0,
+    val addedAt: Long = System.currentTimeMillis(),
+)
+
+@Entity(tableName = "youtube_queue")
+data class YouTubeQueueItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val url: String,
+    val videoId: String? = null,
+    val playlistId: String? = null,
+    val addedAt: Long = System.currentTimeMillis(),
+)
+
+@Entity(tableName = "user_accounts")
+data class UserAccountEntity(
+    @PrimaryKey val email: String,
+    val displayName: String,
+    val passwordHash: String,
+    val salt: String,
+    /** "EMAIL" or "GOOGLE" */
+    val provider: String = "EMAIL",
+    val createdAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(tableName = "shop_items")

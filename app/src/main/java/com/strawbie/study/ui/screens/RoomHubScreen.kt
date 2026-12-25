@@ -1,5 +1,9 @@
 package com.strawbie.study.ui.screens
 
+import android.content.res.Configuration
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -10,7 +14,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +24,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,16 +41,16 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -78,6 +82,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -86,8 +91,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.strawbie.study.R
 import com.strawbie.study.data.db.DailyEconomyEntity
+import com.strawbie.study.data.db.LocalAudioTrackEntity
 import com.strawbie.study.data.db.RadioTrackEntity
 import com.strawbie.study.data.db.TaskEntity
+import com.strawbie.study.data.db.YouTubeQueueItemEntity
+import com.strawbie.study.data.model.LabScenes
 import com.strawbie.study.data.prefs.UserPrefs
 import com.strawbie.study.data.repository.DAILY_STRAWBERRY_CAP
 import com.strawbie.study.data.repository.StreakSummary
@@ -98,13 +106,13 @@ import com.strawbie.study.service.TimerPhase
 import com.strawbie.study.service.TimerStatus
 import com.strawbie.study.ui.components.GlassCard
 import com.strawbie.study.ui.components.GlassPill
+import com.strawbie.study.ui.components.SceneGallerySheetContent
+import com.strawbie.study.ui.components.YouTubeEmbedDialog
 import com.strawbie.study.ui.theme.LocalStrawbieColors
-import com.strawbie.study.ui.theme.MatchaSage
-import com.strawbie.study.ui.theme.StrawberryBlush
 import com.strawbie.study.util.DayKeyHelper
 import java.util.Calendar
 
-private val taskEmojis = listOf("🍓", "📚", "📝", "⏳", "💻", "🎧", "☕", "🎨", "🧠", "✨")
+private val taskIcons = listOf("◈", "⚡", "📚", "💻", "🔧", "📝", "⏳", "🎧", "☕", "🚀")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,7 +124,10 @@ fun RoomHubScreen(
     timerState: FocusTimerState,
     radioState: RadioPlaybackState,
     tracks: List<RadioTrackEntity>,
+    localTracks: List<LocalAudioTrackEntity>,
+    youTubeQueue: List<YouTubeQueueItemEntity>,
     greetingLine: String,
+    syncInProgress: Boolean,
     onRefreshGreeting: () -> Unit,
     onSetChillMode: (Boolean) -> Unit,
     onSetTimerPresets: (focusMin: Int, breakMin: Int) -> Unit,
@@ -128,139 +139,162 @@ fun RoomHubScreen(
     onAddTask: (title: String, emoji: String, reminderMin: Int?) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit,
+    onSyncTodoist: () -> Unit,
     onToggleRadioPlay: () -> Unit,
     onPlayTrack: (String) -> Unit,
+    onPlayLocalTrack: (LocalAudioTrackEntity) -> Unit,
+    onImportLocalUris: (List<Uri>) -> Unit,
+    onDeleteLocalTrack: (LocalAudioTrackEntity) -> Unit,
+    onAddYouTubeLink: (url: String, title: String) -> Unit,
+    onDeleteYouTubeItem: (YouTubeQueueItemEntity) -> Unit,
     onNextSmartTrack: () -> Unit,
     onLikeCurrentTrack: () -> Unit,
     onOpenRoomInspector: () -> Unit,
     onSelectScene: (String) -> Unit,
     onNextScene: () -> Unit,
     onToggleAutoScene: (Boolean) -> Unit,
+    onEnterMinimalMode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalStrawbieColors.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     var showTaskSheet by remember { mutableStateOf(false) }
     var showCustomTimerDialog by remember { mutableStateOf(false) }
-    var showOfflineChatSheet by remember { mutableStateOf(false) }
-    var showPlaylist by remember { mutableStateOf(false) }
-    var showLocketPreview by remember { mutableStateOf(false) }
     var showSceneSheet by remember { mutableStateOf(false) }
+    var showLibrarySheet by remember { mutableStateOf(false) }
+    var playingYouTubeItem by remember { mutableStateOf<YouTubeQueueItemEntity?>(null) }
+
+    val audioPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) onImportLocalUris(uris)
+    }
 
     val earnedToday = todayEconomy?.strawberriesEarned ?: 0
     val pendingTasks = tasks.filter { !it.isCompleted }
     val completedCount = tasks.count { it.isCompleted }
-
     val unlockedTracks = tracks.filter { it.isUnlocked }
     val playedInCycle = unlockedTracks.count { it.playedInCycle }
+    val activeScene = LabScenes.byId(userPrefs.selectedSceneId)
 
     val greetingPrefix = remember(userPrefs.displayName) {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val timeWord = when {
-            hour < 12 -> "Good morning"
-            hour < 17 -> "Good afternoon"
-            hour < 21 -> "Cozy evening"
-            else -> "Late night"
+        val word = when {
+            hour < 12 -> "Morning"
+            hour < 17 -> "Afternoon"
+            hour < 21 -> "Evening"
+            else -> "Late Night"
         }
-        if (userPrefs.displayName.isNotBlank()) "$timeWord, ${userPrefs.displayName}" else timeWord
+        if (userPrefs.displayName.isNotBlank()) "$word, ${userPrefs.displayName}" else "$word Lab"
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // TOP STATUS BAR: Greeting + Mode toggle + Economy & Streak pills
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+    val headerBlock: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.strawbie_avatar),
-                    contentDescription = "Strawbie",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .clickable { onOpenRoomInspector() },
-                )
-                Column {
-                    Text(
-                        text = greetingPrefix,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = c.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = if (userPrefs.isChillMode) "Chill Mode · Dimmed room" else "Study Mode · Offline ready",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = c.textSecondary,
-                    )
-                }
-            }
-
-            // Study / Chill Toggle Pill
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = c.chipFill,
-                border = BorderStroke(1.dp, c.borderGlass),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
-                    modifier = Modifier.padding(3.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
-                    ModeMiniChip(
-                        selected = !userPrefs.isChillMode,
-                        icon = Icons.Rounded.WbSunny,
-                        contentDesc = "Study Mode",
-                        onClick = { onSetChillMode(false) },
+                    Image(
+                        painter = painterResource(R.drawable.strawbie_avatar),
+                        contentDescription = "Studio avatar",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .clickable { onOpenRoomInspector() },
                     )
-                    ModeMiniChip(
-                        selected = userPrefs.isChillMode,
-                        icon = Icons.Rounded.NightsStay,
-                        contentDesc = "Chill Mode",
-                        onClick = { onSetChillMode(true) },
+                    Column {
+                        Text(
+                            text = greetingPrefix,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = c.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = activeScene.title + if (userPrefs.liveAnimationEnabled) " · Live" else "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = c.textSecondary,
+                        )
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Minimal Zen Mode Button
+                    Surface(
+                        shape = CircleShape,
+                        color = c.chipFill,
+                        border = BorderStroke(1.dp, c.borderGlass),
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onEnterMinimalMode),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Rounded.Fullscreen,
+                                contentDescription = "Minimal Zen Mode",
+                                tint = c.textPrimary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+
+                    // Study / Chill Toggle Pill
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = c.chipFill,
+                        border = BorderStroke(1.dp, c.borderGlass),
+                    ) {
+                        Row(modifier = Modifier.padding(3.dp)) {
+                            ModeMiniChip(!userPrefs.isChillMode, Icons.Rounded.WbSunny, "Study") {
+                                onSetChillMode(false)
+                            }
+                            ModeMiniChip(userPrefs.isChillMode, Icons.Rounded.NightsStay, "Chill") {
+                                onSetChillMode(true)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                GlassPill(leadingEmoji = "◈", text = "${userPrefs.strawberryBalance} · $earnedToday/$DAILY_STRAWBERRY_CAP")
+                GlassPill(leadingEmoji = "🔥", text = "${streak.currentStreak}d streak")
+                GlassPill(
+                    leadingEmoji = "🎨",
+                    text = "Scene",
+                    onClick = { showSceneSheet = true },
+                )
+                GlassPill(
+                    leadingEmoji = "🎵",
+                    text = "Library & YT",
+                    onClick = { showLibrarySheet = true },
+                )
+                if (userPrefs.todoistApiToken.isNotBlank()) {
+                    GlassPill(
+                        leadingEmoji = if (syncInProgress) "⏳" else "🔄",
+                        text = "Todoist",
+                        onClick = onSyncTodoist,
                     )
                 }
             }
         }
+    }
 
-        // Economy, Streak, & Locket preview strip
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            GlassPill(
-                leadingEmoji = "🍓",
-                text = "${userPrefs.strawberryBalance} · $earnedToday/$DAILY_STRAWBERRY_CAP today",
-            )
-            GlassPill(
-                leadingEmoji = "🔥",
-                text = "${streak.currentStreak}d streak",
-            )
-            GlassPill(
-                leadingEmoji = "🎨",
-                text = "Scene · ${com.strawbie.study.data.model.LabScenes.byId(userPrefs.selectedSceneId).title}",
-                onClick = { showSceneSheet = true },
-            )
-            GlassPill(
-                leadingEmoji = "🔒",
-                text = "Locket (Phase 4)",
-                onClick = { showLocketPreview = true },
-            )
-        }
-
-        // COMPACT "MY LIST" OVERLAY CARD
+    val taskCardBlock: @Composable () -> Unit = {
         GlassCard(
             shape = RoundedCornerShape(22.dp),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
@@ -285,42 +319,36 @@ fun RoomHubScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = c.textPrimary,
                         )
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = c.accentMuted,
-                        ) {
+                        Surface(shape = RoundedCornerShape(50), color = c.accentMuted) {
                             Text(
                                 text = "$completedCount/${tasks.size}",
-                                color = if (c.isDark) Color(0xFFFFB7C1) else Color(0xFFB33849),
+                                color = c.accent,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             )
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
-                    val previewText = when {
-                        tasks.isEmpty() -> "Tap to add today's focus tasks (resets 4:00 AM)"
-                        pendingTasks.isEmpty() -> "All done for today! Strawbie is proud of you 🎉"
+                    Spacer(Modifier.height(3.dp))
+                    val preview = when {
+                        tasks.isEmpty() -> "Tap to add tasks (resets 4:00 AM)"
+                        pendingTasks.isEmpty() -> "All tasks cleared for today"
                         else -> "${pendingTasks.first().emoji} ${pendingTasks.first().title}"
                     }
                     Text(
-                        text = previewText,
+                        text = preview,
                         style = MaterialTheme.typography.bodySmall,
                         color = c.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Icon(
-                    imageVector = Icons.Rounded.ExpandMore,
-                    contentDescription = "Open My List",
-                    tint = c.textSecondary,
-                )
+                Icon(Icons.Rounded.ExpandMore, contentDescription = "Open tasks", tint = c.textSecondary)
             }
         }
+    }
 
-        // CENTER GLASS FOCUS TIMER CARD (hidden/softened in Chill Mode)
+    val timerCardBlock: @Composable () -> Unit = {
         if (!userPrefs.isChillMode) {
             GlassFocusTimerCard(
                 timerState = timerState,
@@ -341,115 +369,107 @@ fun RoomHubScreen(
             )
         } else {
             GlassCard(
-                shape = RoundedCornerShape(24.dp),
-                contentPadding = PaddingValues(18.dp),
+                shape = RoundedCornerShape(22.dp),
+                contentPadding = PaddingValues(16.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(text = "🌙", fontSize = 28.sp)
+                    Text(text = "🌙", fontSize = 26.sp)
                     Column(modifier = Modifier.weight(1f)) {
+                        Text("Chill Mode", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
                         Text(
-                            text = "Chill Mode is on",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = c.textPrimary,
-                        )
-                        Text(
-                            text = "Timer tucked away. Enjoy soft twilight lighting & lo-fi beats.",
+                            "Dimmed studio lighting with background audio.",
                             style = MaterialTheme.typography.bodySmall,
                             color = c.textSecondary,
                         )
                     }
                     TextButton(onClick = { onSetChillMode(false) }) {
-                        Text("Study", color = StrawberryBlush, fontWeight = FontWeight.SemiBold)
+                        Text("Study", color = c.accent, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
+    }
 
-        // SINGLE-CARD STRAWBIE RADIO PLAYER
+    val radioCardBlock: @Composable () -> Unit = {
         GlassRadioCard(
             radioState = radioState,
             playedInCycle = playedInCycle,
             totalUnlocked = unlockedTracks.size,
-            showPlaylist = showPlaylist,
-            unlockedTracks = unlockedTracks,
-            onTogglePlaylist = { showPlaylist = !showPlaylist },
+            localCount = localTracks.size,
+            ytCount = youTubeQueue.size,
+            onOpenLibrary = { showLibrarySheet = true },
             onTogglePlay = onToggleRadioPlay,
             onNextSmart = onNextSmartTrack,
             onLike = onLikeCurrentTrack,
-            onSelectTrack = { onPlayTrack(it.id) },
         )
-
-        // Small breathing room so Strawbie at her desk peeks nicely behind the glass!
-        Spacer(Modifier.height(6.dp))
-
-        // BOTTOM CHAT / VOICE BAR (Offline quick actions + Phase 3 AI preview)
-        GlassCard(
-            shape = RoundedCornerShape(28.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-            onClick = { showOfflineChatSheet = true },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                IconButton(
-                    onClick = { showOfflineChatSheet = true },
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Attachments", tint = c.textSecondary)
-                }
-                Text(
-                    text = "Ask Strawbie (offline actions ready)...",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(
-                    onClick = { showOfflineChatSheet = true },
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(Icons.Rounded.Mic, contentDescription = "Voice dictation", tint = c.textSecondary)
-                }
-                Surface(
-                    shape = CircleShape,
-                    color = StrawberryBlush,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clickable { showOfflineChatSheet = true },
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.RecordVoiceOver,
-                            contentDescription = "Voice call preview",
-                            tint = Color.White,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(4.dp))
     }
 
-    // Full "My List" Bottom Sheet
+    if (isLandscape) {
+        // Two-pane responsive LANDSCAPE layout: left pane preserves your animated scene!
+        Row(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // Left pane: header & open view of the living animated studio!
+            Column(
+                modifier = Modifier
+                    .weight(0.50f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                headerBlock()
+                Spacer(Modifier.weight(1f))
+                radioCardBlock()
+            }
+
+            // Right pane: Timer & My List cleanly scrollable
+            Column(
+                modifier = Modifier
+                    .weight(0.50f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                taskCardBlock()
+                timerCardBlock()
+            }
+        }
+    } else {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            headerBlock()
+            taskCardBlock()
+            timerCardBlock()
+            radioCardBlock()
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+
+    // ---------------- Modal Sheets & Dialogs ----------------
+
     if (showTaskSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showTaskSheet = false },
-            sheetState = sheetState,
-            containerColor = if (c.isDark) Color(0xFF211C3A) else Color(0xFFFFF8F3),
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = c.surfaceGlassStrong,
         ) {
             MyListSheetContent(
                 greetingLine = greetingLine,
                 tasks = tasks,
+                todoistConnected = userPrefs.todoistApiToken.isNotBlank(),
+                syncInProgress = syncInProgress,
+                onSyncTodoist = onSyncTodoist,
                 onAddTask = onAddTask,
                 onToggleTask = onToggleTask,
                 onDeleteTask = onDeleteTask,
@@ -458,7 +478,55 @@ fun RoomHubScreen(
         }
     }
 
-    // Custom Focus/Break duration dialog
+    if (showSceneSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showSceneSheet = false },
+            containerColor = c.surfaceGlassStrong,
+        ) {
+            SceneGallerySheetContent(
+                selectedSceneId = userPrefs.selectedSceneId,
+                autoSceneByMode = userPrefs.autoSceneByMode,
+                onSelectScene = {
+                    onSelectScene(it.id)
+                    showSceneSheet = false
+                },
+                onNextScene = onNextScene,
+                onToggleAutoMode = onToggleAutoScene,
+            )
+        }
+    }
+
+    if (showLibrarySheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showLibrarySheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = c.surfaceGlassStrong,
+        ) {
+            AudioLibrarySheetContent(
+                bundledTracks = unlockedTracks,
+                localTracks = localTracks,
+                youTubeQueue = youTubeQueue,
+                currentTrackId = radioState.currentTrackId,
+                onPickLocalFiles = { audioPickerLauncher.launch(arrayOf("audio/*")) },
+                onPlayBundled = {
+                    onPlayTrack(it.id)
+                    showLibrarySheet = false
+                },
+                onPlayLocal = {
+                    onPlayLocalTrack(it)
+                    showLibrarySheet = false
+                },
+                onDeleteLocal = onDeleteLocalTrack,
+                onAddYouTube = onAddYouTubeLink,
+                onPlayYouTube = {
+                    showLibrarySheet = false
+                    playingYouTubeItem = it
+                },
+                onDeleteYouTube = onDeleteYouTubeItem,
+            )
+        }
+    }
+
     if (showCustomTimerDialog) {
         CustomTimerDialog(
             initialFocus = userPrefs.focusPresetMinutes,
@@ -472,70 +540,10 @@ fun RoomHubScreen(
         )
     }
 
-    // Scene Gallery Bottom Sheet (Shift between all 6 custom scenes!)
-    if (showSceneSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showSceneSheet = false },
-            containerColor = if (c.isDark) Color(0xFF1A1E30) else Color(0xFFFFF8F3),
-        ) {
-            com.strawbie.study.ui.components.SceneGallerySheetContent(
-                selectedSceneId = userPrefs.selectedSceneId,
-                autoSceneByMode = userPrefs.autoSceneByMode,
-                onSelectScene = {
-                    onSelectScene(it.id)
-                    showSceneSheet = false
-                },
-                onNextScene = { onNextScene() },
-                onToggleAutoMode = onToggleAutoScene,
-            )
-        }
-    }
-
-    // Offline Quick Actions / Phase 3 AI Preview sheet
-    if (showOfflineChatSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showOfflineChatSheet = false },
-            containerColor = if (c.isDark) Color(0xFF211C3A) else Color(0xFFFFF8F3),
-        ) {
-            OfflineAssistantSheet(
-                onStart25 = {
-                    onSetChillMode(false)
-                    onStartTimer(TimerMode.POMODORO, 25, 5)
-                    showOfflineChatSheet = false
-                },
-                onToggleRadio = {
-                    onToggleRadioPlay()
-                    showOfflineChatSheet = false
-                },
-                onOpenTasks = {
-                    showOfflineChatSheet = false
-                    showTaskSheet = true
-                },
-                onToggleChill = {
-                    onSetChillMode(!userPrefs.isChillMode)
-                    showOfflineChatSheet = false
-                },
-            )
-        }
-    }
-
-    if (showLocketPreview) {
-        AlertDialog(
-            onDismissRequest = { showLocketPreview = false },
-            icon = { Icon(Icons.Rounded.Lock, contentDescription = null, tint = StrawberryBlush) },
-            title = { Text("Locket App Blocker") },
-            text = {
-                Text(
-                    "Locket locks distracting apps during focus blocks (with the 1 🍓 early-unlock penalty) " +
-                        "using Android UsageStats + AccessibilityService. It is scheduled for Phase 4 right after " +
-                        "the Gemini AI Companion in Phase 3."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showLocketPreview = false }) {
-                    Text("Got it", color = StrawberryBlush)
-                }
-            },
+    playingYouTubeItem?.let { item ->
+        YouTubeEmbedDialog(
+            item = item,
+            onDismiss = { playingYouTubeItem = null },
         )
     }
 }
@@ -547,9 +555,10 @@ private fun ModeMiniChip(
     contentDesc: String,
     onClick: () -> Unit,
 ) {
+    val c = LocalStrawbieColors.current
     Surface(
         shape = CircleShape,
-        color = if (selected) StrawberryBlush else Color.Transparent,
+        color = if (selected) c.accent else Color.Transparent,
         modifier = Modifier
             .size(30.dp)
             .clip(CircleShape)
@@ -559,7 +568,7 @@ private fun ModeMiniChip(
             Icon(
                 imageVector = icon,
                 contentDescription = contentDesc,
-                tint = if (selected) Color.White else LocalStrawbieColors.current.textSecondary,
+                tint = if (selected) Color.White else c.textSecondary,
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -590,67 +599,40 @@ private fun GlassFocusTimerCard(
     }
 
     val phaseLabel = when {
-        displayMode == TimerMode.OPEN -> "OPEN STUDY"
-        timerState.phase == TimerPhase.BREAK -> "COZY BREAK"
+        displayMode == TimerMode.OPEN -> "OPEN FOCUS"
+        timerState.phase == TimerPhase.BREAK -> "BREAK"
         else -> "FOCUS BLOCK"
     }
 
-    val arcColor = if (timerState.phase == TimerPhase.BREAK) MatchaSage else StrawberryBlush
+    val arcColor = if (timerState.phase == TimerPhase.BREAK) c.secondary else c.accent
 
     GlassCard(
-        shape = RoundedCornerShape(28.dp),
-        strong = false,
-        contentPadding = PaddingValues(18.dp),
+        shape = RoundedCornerShape(26.dp),
+        contentPadding = PaddingValues(16.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            // Mode switch: Pomodoro | Open
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SmallSegmentChip(
-                    label = "Pomodoro",
-                    selected = displayMode == TimerMode.POMODORO,
-                    enabled = timerState.status == TimerStatus.IDLE,
-                    onClick = { selectedMode = TimerMode.POMODORO },
-                )
-                SmallSegmentChip(
-                    label = "Open-Ended",
-                    selected = displayMode == TimerMode.OPEN,
-                    enabled = timerState.status == TimerStatus.IDLE,
-                    onClick = { selectedMode = TimerMode.OPEN },
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallSegmentChip("Pomodoro", displayMode == TimerMode.POMODORO, timerState.status == TimerStatus.IDLE) {
+                    selectedMode = TimerMode.POMODORO
+                }
+                SmallSegmentChip("Open-Ended", displayMode == TimerMode.OPEN, timerState.status == TimerStatus.IDLE) {
+                    selectedMode = TimerMode.OPEN
+                }
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
 
-            // Circular glass progress timer dial
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(168.dp),
-            ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(156.dp)) {
                 val trackColor = c.borderGlass
                 val progress = if (timerState.status == TimerStatus.IDLE) 0f else timerState.progressFraction
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val stroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
-                    drawArc(
-                        color = trackColor,
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = stroke,
-                    )
-                    drawArc(
-                        color = arcColor,
-                        startAngle = -90f,
-                        sweepAngle = progress * 360f,
-                        useCenter = false,
-                        style = stroke,
-                    )
+                    drawArc(color = trackColor, startAngle = 0f, sweepAngle = 360f, useCenter = false, style = stroke)
+                    drawArc(color = arcColor, startAngle = -90f, sweepAngle = progress * 360f, useCenter = false, style = stroke)
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -659,32 +641,25 @@ private fun GlassFocusTimerCard(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.1.sp,
-                        color = if (timerState.phase == TimerPhase.BREAK) MatchaSage else c.textSecondary,
+                        color = arcColor,
                     )
                     Text(
                         text = DayKeyHelper.formatDuration(displaySeconds),
-                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 38.sp),
+                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 36.sp),
                         color = c.textPrimary,
                     )
-                    if (displayMode == TimerMode.POMODORO) {
-                        Text(
-                            text = "${if (timerState.status == TimerStatus.IDLE) focusPreset else timerState.focusTargetMinutes}m focus · ${if (timerState.status == TimerStatus.IDLE) breakPreset else timerState.breakTargetMinutes}m break",
-                            fontSize = 11.sp,
-                            color = c.textSecondary,
-                        )
-                    } else {
-                        Text(
-                            text = "Counts up until stopped",
-                            fontSize = 11.sp,
-                            color = c.textSecondary,
-                        )
-                    }
+                    Text(
+                        text = if (displayMode == TimerMode.POMODORO) {
+                            "${if (timerState.status == TimerStatus.IDLE) focusPreset else timerState.focusTargetMinutes}m / ${if (timerState.status == TimerStatus.IDLE) breakPreset else timerState.breakTargetMinutes}m"
+                        } else "Counts up",
+                        fontSize = 11.sp,
+                        color = c.textSecondary,
+                    )
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
-            // Preset chips (when Pomodoro & Idle)
             if (displayMode == TimerMode.POMODORO && timerState.status == TimerStatus.IDLE) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -694,8 +669,8 @@ private fun GlassFocusTimerCard(
                         val active = f == focusPreset && b == breakPreset
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = if (active) StrawberryBlush else c.chipFill,
-                            border = BorderStroke(1.dp, if (active) StrawberryBlush else c.borderGlass),
+                            color = if (active) c.accent else c.chipFill,
+                            border = BorderStroke(1.dp, if (active) c.accent else c.borderGlass),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .clickable { onSelectPreset(f, b) },
@@ -725,23 +700,16 @@ private fun GlassFocusTimerCard(
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
             }
 
-            // Playback controls
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (timerState.status == TimerStatus.IDLE) {
                     Button(
                         onClick = { onStartTimer(displayMode, focusPreset, breakPreset) },
                         shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = StrawberryBlush,
-                            contentColor = Color.White,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = Color.White),
+                        contentPadding = PaddingValues(horizontal = 26.dp, vertical = 11.dp),
                     ) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(6.dp))
@@ -753,26 +721,21 @@ private fun GlassFocusTimerCard(
                         shape = CircleShape,
                         border = BorderStroke(1.dp, c.borderGlass),
                         contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.size(46.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         Icon(Icons.Rounded.Stop, contentDescription = "Stop timer", tint = c.textPrimary)
                     }
                     Button(
-                        onClick = {
-                            if (timerState.status == TimerStatus.RUNNING) onPause() else onResume()
-                        },
+                        onClick = { if (timerState.status == TimerStatus.RUNNING) onPause() else onResume() },
                         shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = arcColor,
-                            contentColor = Color.White,
-                        ),
+                        colors = ButtonDefaults.buttonColors(containerColor = arcColor, contentColor = Color.White),
                         contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.size(56.dp),
+                        modifier = Modifier.size(52.dp),
                     ) {
                         Icon(
                             imageVector = if (timerState.status == TimerStatus.RUNNING) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = "Pause or resume",
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(26.dp),
                         )
                     }
                     if (timerState.mode == TimerMode.POMODORO) {
@@ -781,7 +744,7 @@ private fun GlassFocusTimerCard(
                             shape = CircleShape,
                             border = BorderStroke(1.dp, c.borderGlass),
                             contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.size(46.dp),
+                            modifier = Modifier.size(44.dp),
                         ) {
                             Icon(Icons.Rounded.SkipNext, contentDescription = "Switch phase", tint = c.textPrimary)
                         }
@@ -793,17 +756,12 @@ private fun GlassFocusTimerCard(
 }
 
 @Composable
-private fun SmallSegmentChip(
-    label: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
+private fun SmallSegmentChip(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val c = LocalStrawbieColors.current
     Surface(
         shape = RoundedCornerShape(50),
         color = if (selected) c.accentMuted else Color.Transparent,
-        border = BorderStroke(1.dp, if (selected) StrawberryBlush else c.borderGlass),
+        border = BorderStroke(1.dp, if (selected) c.accent else c.borderGlass),
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .clickable(enabled = enabled, onClick = onClick),
@@ -823,55 +781,50 @@ private fun GlassRadioCard(
     radioState: RadioPlaybackState,
     playedInCycle: Int,
     totalUnlocked: Int,
-    showPlaylist: Boolean,
-    unlockedTracks: List<RadioTrackEntity>,
-    onTogglePlaylist: () -> Unit,
+    localCount: Int,
+    ytCount: Int,
+    onOpenLibrary: () -> Unit,
     onTogglePlay: () -> Unit,
     onNextSmart: () -> Unit,
     onLike: () -> Unit,
-    onSelectTrack: (RadioTrackEntity) -> Unit,
 ) {
     val c = LocalStrawbieColors.current
     val infinite = rememberInfiniteTransition(label = "vinyl_spin")
     val spinAngle by infinite.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 7000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
+        animationSpec = infiniteRepeatable(animation = tween(7000, easing = LinearEasing), repeatMode = RepeatMode.Restart),
         label = "vinyl_angle",
     )
 
     GlassCard(
         shape = RoundedCornerShape(22.dp),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Spinning mini vinyl icon
             Surface(
                 shape = CircleShape,
-                color = Color(0xFF2B2233),
-                border = BorderStroke(2.dp, StrawberryBlush.copy(alpha = 0.7f)),
+                color = Color(0xFF1A202E),
+                border = BorderStroke(2.dp, c.accent),
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(42.dp)
                     .rotate(if (radioState.isPlaying) spinAngle else 0f)
-                    .clickable(onClick = onTogglePlaylist),
+                    .clickable(onClick = onOpenLibrary),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(text = "🍓", fontSize = 17.sp)
+                    Icon(Icons.Rounded.LibraryMusic, contentDescription = null, tint = c.accent, modifier = Modifier.size(19.dp))
                 }
             }
 
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clickable(onClick = onTogglePlaylist),
+                    .clickable(onClick = onOpenLibrary),
             ) {
                 Text(
                     text = radioState.title,
@@ -881,7 +834,11 @@ private fun GlassRadioCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${radioState.mood} · ${radioState.bpm} BPM · Shuffle $playedInCycle/$totalUnlocked",
+                    text = if (radioState.isLocalLibrary) {
+                        "Local Library · ${radioState.mood}"
+                    } else {
+                        "${radioState.mood} · $playedInCycle/$totalUnlocked · +$localCount local · +$ytCount YT"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = c.textSecondary,
                     maxLines = 1,
@@ -889,21 +846,15 @@ private fun GlassRadioCard(
                 )
             }
 
-            IconButton(
-                onClick = onLike,
-                modifier = Modifier.size(34.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Favorite,
-                    contentDescription = "Like track",
-                    tint = StrawberryBlush,
-                    modifier = Modifier.size(19.dp),
-                )
+            if (!radioState.isLocalLibrary) {
+                IconButton(onClick = onLike, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Rounded.Favorite, contentDescription = "Like track", tint = c.accent, modifier = Modifier.size(18.dp))
+                }
             }
 
             Surface(
                 shape = CircleShape,
-                color = StrawberryBlush,
+                color = c.accent,
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
@@ -912,66 +863,199 @@ private fun GlassRadioCard(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = if (radioState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = "Play or pause radio",
+                        contentDescription = "Play or pause",
                         tint = Color.White,
                         modifier = Modifier.size(21.dp),
                     )
                 }
             }
 
-            IconButton(
-                onClick = onNextSmart,
-                modifier = Modifier.size(34.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.SkipNext,
-                    contentDescription = "Next smart shuffle track",
-                    tint = c.textPrimary,
-                )
+            IconButton(onClick = onNextSmart, modifier = Modifier.size(32.dp)) {
+                Icon(Icons.Rounded.SkipNext, contentDescription = "Next track", tint = c.textPrimary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AudioLibrarySheetContent(
+    bundledTracks: List<RadioTrackEntity>,
+    localTracks: List<LocalAudioTrackEntity>,
+    youTubeQueue: List<YouTubeQueueItemEntity>,
+    currentTrackId: String,
+    onPickLocalFiles: () -> Unit,
+    onPlayBundled: (RadioTrackEntity) -> Unit,
+    onPlayLocal: (LocalAudioTrackEntity) -> Unit,
+    onDeleteLocal: (LocalAudioTrackEntity) -> Unit,
+    onAddYouTube: (url: String, title: String) -> Unit,
+    onPlayYouTube: (YouTubeQueueItemEntity) -> Unit,
+    onDeleteYouTube: (YouTubeQueueItemEntity) -> Unit,
+) {
+    val c = LocalStrawbieColors.current
+    var tab by remember { mutableStateOf("LOCAL") }
+    var ytUrl by remember { mutableStateOf("") }
+    var ytTitle by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Audio Library & YouTube", style = MaterialTheme.typography.headlineSmall, color = c.textPrimary)
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("LOCAL" to "My Songs", "YOUTUBE" to "YouTube", "STUDIO" to "Lo-Fi Radio").forEach { (key, label) ->
+                val active = tab == key
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (active) c.accent else c.chipFill,
+                    border = BorderStroke(1.dp, if (active) c.accent else c.borderGlass),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(50))
+                        .clickable { tab = key },
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
+                        Text(label, color = if (active) Color.White else c.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
 
-        AnimatedVisibility(visible = showPlaylist) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                unlockedTracks.forEach { track ->
-                    val current = track.id == radioState.currentTrackId
+        when (tab) {
+            "LOCAL" -> {
+                Button(
+                    onClick = onPickLocalFiles,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add Songs from Phone Storage (MP3 / M4A / FLAC)")
+                }
+                if (localTracks.isEmpty()) {
+                    Text(
+                        "No local songs added yet. Tap above to pick songs directly from your phone — plays 100% offline with zero ads!",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.textSecondary,
+                    )
+                } else {
+                    localTracks.forEach { track ->
+                        val active = currentTrackId == "local:${track.uriString}"
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (active) c.accentMuted else c.chipFill,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onPlayLocal(track) },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(track.title, color = c.textPrimary, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, fontSize = 13.sp)
+                                    Text(track.artist, color = c.textSecondary, fontSize = 11.sp)
+                                }
+                                IconButton(onClick = { onDeleteLocal(track) }, modifier = Modifier.size(30.dp)) {
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove", tint = c.textSecondary, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            "YOUTUBE" -> {
+                OutlinedTextField(
+                    value = ytUrl,
+                    onValueChange = { ytUrl = it },
+                    label = { Text("Paste YouTube video or playlist URL") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = ytTitle,
+                    onValueChange = { ytTitle = it },
+                    label = { Text("Label (optional)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = {
+                        onAddYouTube(ytUrl, ytTitle)
+                        ytUrl = ""
+                        ytTitle = ""
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Save to YouTube Queue")
+                }
+                Text(
+                    "Plays through YouTube's official privacy-enhanced embed player. We cannot strip YouTube ads — use YouTube Premium or your offline My Songs library for guaranteed ad-free playback.",
+                    fontSize = 11.sp,
+                    color = c.textSecondary,
+                )
+                youTubeQueue.forEach { item ->
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = if (current) c.accentMuted else c.chipFill,
+                        color = c.chipFill,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .clickable { onSelectTrack(track) },
+                            .clickable { onPlayYouTube(item) },
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = c.accent)
+                            Spacer(Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.title, color = c.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    if (item.playlistId != null) "Playlist" else "Video",
+                                    color = c.textSecondary,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                            IconButton(onClick = { onDeleteYouTube(item) }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove", tint = c.textSecondary, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            else -> {
+                bundledTracks.forEach { track ->
+                    val active = track.id == currentTrackId
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (active) c.accentMuted else c.chipFill,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onPlayBundled(track) },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = track.title,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = c.textPrimary,
-                                )
-                                Text(
-                                    text = "${track.mood} · ${track.bpm} BPM · ♥ ${track.likes}",
-                                    fontSize = 11.sp,
-                                    color = c.textSecondary,
-                                )
+                                Text(track.title, color = c.textPrimary, fontSize = 13.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                                Text("${track.mood} · ${track.bpm} BPM · Offline", color = c.textSecondary, fontSize = 11.sp)
                             }
                             if (track.playedInCycle) {
-                                Text(
-                                    text = "Played",
-                                    fontSize = 10.sp,
-                                    color = c.textSecondary,
-                                )
+                                Text("Played", color = c.textSecondary, fontSize = 10.sp)
                             }
                         }
                     }
@@ -986,6 +1070,9 @@ private fun GlassRadioCard(
 private fun MyListSheetContent(
     greetingLine: String,
     tasks: List<TaskEntity>,
+    todoistConnected: Boolean,
+    syncInProgress: Boolean,
+    onSyncTodoist: () -> Unit,
     onAddTask: (String, String, Int?) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit,
@@ -993,7 +1080,7 @@ private fun MyListSheetContent(
 ) {
     val c = LocalStrawbieColors.current
     var newTitle by remember { mutableStateOf("") }
-    var selectedEmoji by remember { mutableStateOf("🍓") }
+    var selectedIcon by remember { mutableStateOf("◈") }
     var reminderOffsetMin by remember { mutableStateOf<Int?>(null) }
 
     Column(
@@ -1010,50 +1097,37 @@ private fun MyListSheetContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
+                Text("Today's Focus", style = MaterialTheme.typography.headlineSmall, color = c.textPrimary)
                 Text(
-                    text = "Today's Focus · My List",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = c.textPrimary,
-                )
-                Text(
-                    text = "Resets gently at 4:00 AM local time",
+                    if (todoistConnected) "Two-way Todoist sync active · resets 4:00 AM"
+                    else "Resets at 4:00 AM local time",
                     style = MaterialTheme.typography.labelSmall,
                     color = c.textSecondary,
                 )
             }
-            TextButton(onClick = onClose) {
-                Text("Done", color = StrawberryBlush)
+            Row {
+                if (todoistConnected) {
+                    IconButton(onClick = onSyncTodoist) {
+                        Icon(
+                            Icons.Rounded.Sync,
+                            contentDescription = "Sync Todoist",
+                            tint = if (syncInProgress) c.secondary else c.accent,
+                        )
+                    }
+                }
+                TextButton(onClick = onClose) { Text("Done", color = c.accent) }
             }
         }
 
-        // Warm greeting note from Strawbie
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = c.accentMuted,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
+        Surface(shape = RoundedCornerShape(14.dp), color = c.accentMuted, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = greetingLine,
+                style = MaterialTheme.typography.bodySmall,
+                color = c.textPrimary,
                 modifier = Modifier.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.strawbie_avatar),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape),
-                )
-                Text(
-                    text = greetingLine,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.textPrimary,
-                )
-            }
+            )
         }
 
-        // Add new task row
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1062,7 +1136,7 @@ private fun MyListSheetContent(
             OutlinedTextField(
                 value = newTitle,
                 onValueChange = { if (it.length <= 80) newTitle = it },
-                placeholder = { Text("Add a study task...") },
+                placeholder = { Text("Add a task...") },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.weight(1f),
@@ -1070,56 +1144,41 @@ private fun MyListSheetContent(
             Button(
                 onClick = {
                     if (newTitle.isNotBlank()) {
-                        onAddTask(newTitle, selectedEmoji, reminderOffsetMin)
+                        onAddTask(newTitle, selectedIcon, reminderOffsetMin)
                         newTitle = ""
                         reminderOffsetMin = null
                     }
                 },
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = StrawberryBlush),
+                colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = Color.White),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add task", tint = Color.White)
+                Icon(Icons.Rounded.Add, contentDescription = "Add task")
             }
         }
 
-        // Emoji picker strip
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            taskEmojis.forEach { emoji ->
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            taskIcons.forEach { icon ->
                 Surface(
                     shape = CircleShape,
-                    color = if (selectedEmoji == emoji) c.accentMuted else Color.Transparent,
-                    border = BorderStroke(
-                        1.dp,
-                        if (selectedEmoji == emoji) StrawberryBlush else c.borderGlass,
-                    ),
+                    color = if (selectedIcon == icon) c.accentMuted else Color.Transparent,
+                    border = BorderStroke(1.dp, if (selectedIcon == icon) c.accent else c.borderGlass),
                     modifier = Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .clickable { selectedEmoji = emoji },
+                        .clickable { selectedIcon = icon },
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(emoji, fontSize = 16.sp)
-                    }
+                    Box(contentAlignment = Alignment.Center) { Text(icon, fontSize = 15.sp, color = c.textPrimary) }
                 }
             }
         }
 
-        // Optional quick reminder chips
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
-            Icon(
-                Icons.Rounded.NotificationsActive,
-                contentDescription = null,
-                tint = c.textSecondary,
-                modifier = Modifier.size(16.dp),
-            )
+            Icon(Icons.Rounded.NotificationsActive, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(16.dp))
             listOf(null to "No reminder", 30 to "+30m", 60 to "+1h", 120 to "+2h").forEach { (offset, label) ->
                 val minutesVal = offset?.let {
                     val cal = Calendar.getInstance()
@@ -1130,8 +1189,8 @@ private fun MyListSheetContent(
                     (offset != null && reminderOffsetMin != null && kotlin.math.abs(reminderOffsetMin!! - (minutesVal ?: 0)) <= 2)
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = if (selected) StrawberryBlush else c.chipFill,
-                    border = BorderStroke(1.dp, if (selected) StrawberryBlush else c.borderGlass),
+                    color = if (selected) c.accent else c.chipFill,
+                    border = BorderStroke(1.dp, if (selected) c.accent else c.borderGlass),
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .clickable { reminderOffsetMin = minutesVal },
@@ -1146,67 +1205,51 @@ private fun MyListSheetContent(
             }
         }
 
-        // Task list
-        if (tasks.isEmpty()) {
-            Text(
-                text = "Your list is calm and clear right now. Add a small task to earn +1 🍓!",
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.textSecondary,
-                modifier = Modifier.padding(vertical = 12.dp),
-            )
-        } else {
-            tasks.forEach { task ->
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = c.surfaceGlassStrong,
-                    border = BorderStroke(1.dp, c.borderGlass),
-                    modifier = Modifier.fillMaxWidth(),
+        tasks.forEach { task ->
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = c.surfaceGlassStrong,
+                border = BorderStroke(1.dp, c.borderGlass),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onToggleTask(task) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onToggleTask(task) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (task.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                            contentDescription = "Complete task",
-                            tint = if (task.isCompleted) MatchaSage else StrawberryBlush,
+                    Icon(
+                        imageVector = if (task.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = "Complete task",
+                        tint = if (task.isCompleted) c.secondary else c.accent,
+                    )
+                    Text(task.emoji, fontSize = 17.sp, color = c.textPrimary)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = task.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (task.isCompleted) c.textSecondary else c.textPrimary,
+                            textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
                         )
-                        Text(text = task.emoji, fontSize = 18.sp)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = task.title,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (task.isCompleted) c.textSecondary else c.textPrimary,
-                                textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
-                            )
-                            val meta = buildString {
-                                if (task.reminderMinutesOfDay != null) {
-                                    append("⏰ ${DayKeyHelper.formatReminderTime(task.reminderMinutesOfDay)}")
-                                }
-                                if (task.rewardGranted) {
-                                    if (isNotEmpty()) append(" · ")
-                                    append("+1 🍓 earned")
-                                }
+                        val meta = buildString {
+                            if (task.todoistId != null) append("Todoist synced")
+                            if (task.reminderMinutesOfDay != null) {
+                                if (isNotEmpty()) append(" · ")
+                                append("⏰ ${DayKeyHelper.formatReminderTime(task.reminderMinutesOfDay)}")
                             }
-                            if (meta.isNotEmpty()) {
-                                Text(text = meta, fontSize = 11.sp, color = c.textSecondary)
+                            if (task.rewardGranted) {
+                                if (isNotEmpty()) append(" · ")
+                                append("+1 ◈")
                             }
                         }
-                        IconButton(
-                            onClick = { onDeleteTask(task) },
-                            modifier = Modifier.size(34.dp),
-                        ) {
-                            Icon(
-                                Icons.Rounded.DeleteOutline,
-                                contentDescription = "Delete task",
-                                tint = c.textSecondary,
-                                modifier = Modifier.size(19.dp),
-                            )
+                        if (meta.isNotEmpty()) {
+                            Text(meta, fontSize = 11.sp, color = c.textSecondary)
                         }
+                    }
+                    IconButton(onClick = { onDeleteTask(task) }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete", tint = c.textSecondary, modifier = Modifier.size(19.dp))
                     }
                 }
             }
@@ -1221,6 +1264,7 @@ private fun CustomTimerDialog(
     onDismiss: () -> Unit,
     onApplyAndStart: (Int, Int) -> Unit,
 ) {
+    val c = LocalStrawbieColors.current
     var focusMin by remember { mutableIntStateOf(initialFocus) }
     var breakMin by remember { mutableIntStateOf(initialBreak) }
 
@@ -1234,82 +1278,23 @@ private fun CustomTimerDialog(
                     value = focusMin.toFloat(),
                     onValueChange = { focusMin = it.toInt() },
                     valueRange = 5f..120f,
-                    colors = SliderDefaults.colors(thumbColor = StrawberryBlush, activeTrackColor = StrawberryBlush),
+                    colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent),
                 )
                 Text("Break: $breakMin minutes", fontWeight = FontWeight.SemiBold)
                 Slider(
                     value = breakMin.toFloat(),
                     onValueChange = { breakMin = it.toInt() },
                     valueRange = 1f..30f,
-                    colors = SliderDefaults.colors(thumbColor = MatchaSage, activeTrackColor = MatchaSage),
+                    colors = SliderDefaults.colors(thumbColor = c.secondary, activeTrackColor = c.secondary),
                 )
             }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         confirmButton = {
             Button(
                 onClick = { onApplyAndStart(focusMin, breakMin) },
-                colors = ButtonDefaults.buttonColors(containerColor = StrawberryBlush),
-            ) {
-                Text("Start $focusMin/$breakMin")
-            }
+                colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = Color.White),
+            ) { Text("Start $focusMin/$breakMin") }
         },
     )
-}
-
-@Composable
-private fun OfflineAssistantSheet(
-    onStart25: () -> Unit,
-    onToggleRadio: () -> Unit,
-    onOpenTasks: () -> Unit,
-    onToggleChill: () -> Unit,
-) {
-    val c = LocalStrawbieColors.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .padding(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            text = "Strawbie Quick Actions (Offline)",
-            style = MaterialTheme.typography.headlineSmall,
-            color = c.textPrimary,
-        )
-        Text(
-            text = "Full Gemini Multimodal chat, homework photo help (`+`), persistent memory, and real-time voice-to-voice calls arrive in Phase 3. Right now, while you're offline, these instant actions work locally:",
-            style = MaterialTheme.typography.bodySmall,
-            color = c.textSecondary,
-        )
-        Spacer(Modifier.height(4.dp))
-        QuickActionChip("⏳  Start a 25-minute focus timer", onStart25)
-        QuickActionChip("🎧  Play / Pause Strawbie Radio", onToggleRadio)
-        QuickActionChip("📝  Open My List (add or check off tasks)", onOpenTasks)
-        QuickActionChip("🌙  Switch between Study & Chill Mode", onToggleChill)
-    }
-}
-
-@Composable
-private fun QuickActionChip(label: String, onClick: () -> Unit) {
-    val c = LocalStrawbieColors.current
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = c.surfaceGlassStrong,
-        border = BorderStroke(1.dp, c.borderGlass),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-    ) {
-        Text(
-            text = label,
-            color = c.textPrimary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
-        )
-    }
 }

@@ -36,6 +36,7 @@ data class RadioPlaybackState(
     val title: String = "Golden Window",
     val mood: String = "Warm Study",
     val bpm: Int = 72,
+    val isLocalLibrary: Boolean = false,
     val durationMs: Long = 0L,
     val positionMs: Long = 0L,
 )
@@ -56,7 +57,7 @@ class StrawbieRadioService : MediaSessionService() {
             .build()
 
         val exoPlayer = ExoPlayer.Builder(this)
-            .setAudioAttributes(audioAttrs, true) // Auto pause on calls / resume cleanly after
+            .setAudioAttributes(audioAttrs, true)
             .setHandleAudioBecomingNoisy(true)
             .build().apply {
                 repeatMode = Player.REPEAT_MODE_OFF
@@ -70,8 +71,13 @@ class StrawbieRadioService : MediaSessionService() {
 
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         if (playbackState == Player.STATE_ENDED) {
-                            // Auto-advance via Smart Shuffle!
-                            advanceSmartShuffle(isSkip = false)
+                            if (_state.value.isLocalLibrary) {
+                                // Loop current local song gently or continue cleanly.
+                                seekTo(0)
+                                play()
+                            } else {
+                                advanceSmartShuffle(isSkip = false)
+                            }
                         }
                     }
                 })
@@ -107,9 +113,7 @@ class StrawbieRadioService : MediaSessionService() {
         player = exoPlayer
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
-        return mediaSession
-    }
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -125,9 +129,14 @@ class StrawbieRadioService : MediaSessionService() {
                 }
             }
             ACTION_PLAY_SPECIFIC -> {
-                val trackId = intent.getStringExtra(EXTRA_TRACK_ID)
-                if (trackId != null) {
-                    playTrackById(trackId)
+                intent.getStringExtra(EXTRA_TRACK_ID)?.let { playTrackById(it) }
+            }
+            ACTION_PLAY_URI -> {
+                val uriStr = intent.getStringExtra(EXTRA_URI)
+                val title = intent.getStringExtra(EXTRA_TITLE) ?: "My Song"
+                val artist = intent.getStringExtra(EXTRA_ARTIST) ?: "My Library"
+                if (uriStr != null) {
+                    playLocalUri(uriStr, title, artist)
                 }
             }
             ACTION_NEXT_SMART -> advanceSmartShuffle(isSkip = true)
@@ -140,14 +149,37 @@ class StrawbieRadioService : MediaSessionService() {
         return START_STICKY
     }
 
+    private fun playLocalUri(uriStr: String, title: String, artist: String) {
+        val uri = Uri.parse(uriStr)
+        val metadata = MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .build()
+        val item = MediaItem.Builder()
+            .setMediaId("local:$uriStr")
+            .setUri(uri)
+            .setMediaMetadata(metadata)
+            .build()
+        player?.apply {
+            setMediaItem(item)
+            prepare()
+            play()
+        }
+        _state.value = RadioPlaybackState(
+            currentTrackId = "local:$uriStr",
+            isPlaying = true,
+            title = title,
+            mood = artist,
+            bpm = 0,
+            isLocalLibrary = true,
+        )
+    }
+
     private fun playTrackById(trackId: String) {
         serviceScope.launch {
             val repo = (application as StrawbieApplication).repository
-            val track = repo.allTracks.let {
-                // Direct lookup via pick/mark helper
-                val db = StrawbieDatabaseHolder.db(applicationContext)
-                db.radioTrackDao().getById(trackId)
-            } ?: return@launch
+            val db = com.strawbie.study.data.db.StrawbieDatabase.getInstance(applicationContext)
+            val track = db.radioTrackDao().getById(trackId) ?: return@launch
             repo.markTrackPlayed(track.id)
             loadAndPlay(track)
         }
@@ -156,7 +188,7 @@ class StrawbieRadioService : MediaSessionService() {
     private fun advanceSmartShuffle(isSkip: Boolean) {
         serviceScope.launch {
             val repo = (application as StrawbieApplication).repository
-            if (isSkip) {
+            if (isSkip && !_state.value.isLocalLibrary) {
                 repo.recordSkipTrack(_state.value.currentTrackId)
             }
             val next = repo.pickNextTrack(_state.value.currentTrackId) ?: return@launch
@@ -189,6 +221,7 @@ class StrawbieRadioService : MediaSessionService() {
             title = track.title,
             mood = track.mood,
             bpm = track.bpm,
+            isLocalLibrary = false,
             durationMs = track.durationSec * 1000L,
         )
     }
@@ -207,10 +240,14 @@ class StrawbieRadioService : MediaSessionService() {
     companion object {
         const val ACTION_TOGGLE_PLAY = "com.strawbie.study.RADIO_TOGGLE"
         const val ACTION_PLAY_SPECIFIC = "com.strawbie.study.RADIO_PLAY_TRACK"
+        const val ACTION_PLAY_URI = "com.strawbie.study.RADIO_PLAY_URI"
         const val ACTION_NEXT_SMART = "com.strawbie.study.RADIO_NEXT_SMART"
         const val ACTION_PAUSE_RADIO = "com.strawbie.study.RADIO_PAUSE"
         const val ACTION_RESUME_RADIO = "com.strawbie.study.RADIO_RESUME"
         const val EXTRA_TRACK_ID = "extra_track_id"
+        const val EXTRA_URI = "extra_uri"
+        const val EXTRA_TITLE = "extra_title"
+        const val EXTRA_ARTIST = "extra_artist"
 
         private val _state = MutableStateFlow(RadioPlaybackState())
         val state: StateFlow<RadioPlaybackState> = _state.asStateFlow()
@@ -232,6 +269,18 @@ class StrawbieRadioService : MediaSessionService() {
             )
         }
 
+        fun playLocalUri(context: Context, uriString: String, title: String, artist: String) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, StrawbieRadioService::class.java).apply {
+                    action = ACTION_PLAY_URI
+                    putExtra(EXTRA_URI, uriString)
+                    putExtra(EXTRA_TITLE, title)
+                    putExtra(EXTRA_ARTIST, artist)
+                },
+            )
+        }
+
         fun nextSmart(context: Context) {
             ContextCompat.startForegroundService(
                 context,
@@ -245,8 +294,4 @@ class StrawbieRadioService : MediaSessionService() {
             )
         }
     }
-}
-
-private object StrawbieDatabaseHolder {
-    fun db(context: Context) = com.strawbie.study.data.db.StrawbieDatabase.getInstance(context)
 }

@@ -52,21 +52,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.strawbie.study.data.model.LabScenes
+import com.strawbie.study.service.TimerMode
+import com.strawbie.study.service.TimerStatus
 import com.strawbie.study.ui.MainViewModel
 import com.strawbie.study.ui.components.CelebrationBurstOverlay
 import com.strawbie.study.ui.components.RoomBackdrop
-import com.strawbie.study.ui.screens.OnboardingScreen
+import com.strawbie.study.ui.screens.LoginScreen
+import com.strawbie.study.ui.screens.MinimalZenOverlay
 import com.strawbie.study.ui.screens.RewardsScreen
 import com.strawbie.study.ui.screens.RoomHubScreen
 import com.strawbie.study.ui.screens.RoomInspectorScreen
 import com.strawbie.study.ui.screens.SettingsScreen
 import com.strawbie.study.ui.theme.LocalStrawbieColors
-import com.strawbie.study.ui.theme.StrawberryBlush
 import com.strawbie.study.ui.theme.StrawbieTheme
 
 private enum class AppTab(val label: String, val icon: ImageVector) {
-    ROOM("Room", Icons.Rounded.Home),
-    REWARDS("Rewards", Icons.Rounded.AutoAwesome),
+    ROOM("Studio", Icons.Rounded.Home),
+    REWARDS("Progress", Icons.Rounded.AutoAwesome),
     PROFILE("Profile", Icons.Rounded.Person),
 }
 
@@ -77,13 +80,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            StrawbieRootApp(viewModel = viewModel)
+            FocusLabRootApp(viewModel = viewModel)
         }
     }
 }
 
 @Composable
-private fun StrawbieRootApp(viewModel: MainViewModel) {
+private fun FocusLabRootApp(viewModel: MainViewModel) {
     val prefs by viewModel.userPrefs.collectAsState()
     val tasks by viewModel.todayTasks.collectAsState()
     val todayEconomy by viewModel.todayEconomy.collectAsState()
@@ -91,6 +94,8 @@ private fun StrawbieRootApp(viewModel: MainViewModel) {
     val timerState by viewModel.timerState.collectAsState()
     val radioState by viewModel.radioState.collectAsState()
     val tracks by viewModel.allTracks.collectAsState()
+    val localTracks by viewModel.localTracks.collectAsState()
+    val ytQueue by viewModel.youTubeQueue.collectAsState()
     val shopItems by viewModel.allShopItems.collectAsState()
     val equippedItems by viewModel.equippedItems.collectAsState()
     val badges by viewModel.milestoneBadges.collectAsState()
@@ -99,6 +104,8 @@ private fun StrawbieRootApp(viewModel: MainViewModel) {
     val greeting by viewModel.greetingLine.collectAsState()
     val celebrationId by viewModel.celebrationTrigger.collectAsState()
     val milestoneDialog by viewModel.milestoneDialog.collectAsState()
+    val syncInProgress by viewModel.syncInProgress.collectAsState()
+    val authError by viewModel.authError.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var currentTab by remember { mutableStateOf(AppTab.ROOM) }
@@ -117,12 +124,20 @@ private fun StrawbieRootApp(viewModel: MainViewModel) {
         }
     }
 
-    StrawbieTheme(isChillMode = prefs.isChillMode) {
+    StrawbieTheme(
+        isChillMode = prefs.isChillMode,
+        sceneId = prefs.selectedSceneId,
+        autoSceneByMode = prefs.autoSceneByMode,
+    ) {
+        val c = LocalStrawbieColors.current
+
         if (!prefs.onboardingDone) {
-            OnboardingScreen(
-                onComplete = { name, language, ageOk ->
-                    viewModel.completeOnboarding(name, language, ageOk)
-                }
+            LoginScreen(
+                authError = authError,
+                onClearError = viewModel::clearAuthError,
+                onSignInEmail = viewModel::signInEmail,
+                onSignUpEmail = viewModel::signUpEmail,
+                onContinueGuest = viewModel::continueAsGuest,
             )
         } else if (inspectingRoom) {
             RoomInspectorScreen(
@@ -137,140 +152,150 @@ private fun StrawbieRootApp(viewModel: MainViewModel) {
                     roomTheme = prefs.activeRoomTheme,
                     selectedSceneId = prefs.selectedSceneId,
                     autoSceneByMode = prefs.autoSceneByMode,
+                    liveAnimationEnabled = prefs.liveAnimationEnabled,
                 )
 
-                Scaffold(
-                    containerColor = Color.Transparent,
-                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                    bottomBar = {
-                        FloatingGlassNavBar(
-                            currentTab = currentTab,
-                            onSelect = { currentTab = it },
-                        )
-                    },
-                ) { innerPadding ->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .statusBarsPadding()
-                            .padding(bottom = innerPadding.calculateBottomPadding()),
-                    ) {
-                        when (currentTab) {
-                            AppTab.ROOM -> RoomHubScreen(
-                                userPrefs = prefs,
-                                tasks = tasks,
-                                todayEconomy = todayEconomy,
-                                streak = streak,
-                                timerState = timerState,
-                                radioState = radioState,
-                                tracks = tracks,
-                                greetingLine = greeting,
-                                onRefreshGreeting = viewModel::refreshGreeting,
-                                onSetChillMode = viewModel::setChillMode,
-                                onSetTimerPresets = viewModel::setTimerPresets,
-                                onStartTimer = viewModel::startFocusTimer,
-                                onPauseTimer = viewModel::pauseTimer,
-                                onResumeTimer = viewModel::resumeTimer,
-                                onStopTimer = viewModel::stopTimer,
-                                onSkipTimerPhase = viewModel::skipTimerPhase,
-                                onAddTask = viewModel::addTask,
-                                onToggleTask = viewModel::toggleTaskCompleted,
-                                onDeleteTask = viewModel::deleteTask,
-                                onToggleRadioPlay = viewModel::toggleRadioPlay,
-                                onPlayTrack = viewModel::playRadioTrack,
-                                onNextSmartTrack = viewModel::nextSmartRadioTrack,
-                                onLikeCurrentTrack = viewModel::likeCurrentTrack,
-                                onOpenRoomInspector = { inspectingRoom = true },
-                                onSelectScene = viewModel::selectScene,
-                                onNextScene = viewModel::cycleNextScene,
-                                onToggleAutoScene = viewModel::setAutoSceneByMode,
+                if (prefs.minimalModeEnabled) {
+                    MinimalZenOverlay(
+                        timerState = timerState,
+                        sideRight = prefs.minimalSideRight,
+                        sceneTitle = LabScenes.byId(prefs.selectedSceneId).title,
+                        onSwapSide = viewModel::toggleMinimalSide,
+                        onToggleTimer = {
+                            when (timerState.status) {
+                                TimerStatus.RUNNING -> viewModel.pauseTimer()
+                                TimerStatus.PAUSED -> viewModel.resumeTimer()
+                                TimerStatus.IDLE -> viewModel.startFocusTimer(TimerMode.POMODORO)
+                            }
+                        },
+                        onExitMinimal = { viewModel.setMinimalMode(false) },
+                    )
+                } else {
+                    Scaffold(
+                        containerColor = Color.Transparent,
+                        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                        bottomBar = {
+                            FloatingGlassNavBar(
+                                currentTab = currentTab,
+                                onSelect = { currentTab = it },
                             )
-                            AppTab.REWARDS -> RewardsScreen(
-                                userPrefs = prefs,
-                                todayEconomy = todayEconomy,
-                                streak = streak,
-                                shopItems = shopItems,
-                                badges = badges,
-                                onPurchaseItem = viewModel::purchaseItem,
-                                onToggleEquip = viewModel::toggleEquipItem,
-                                onOpenRoomInspector = { inspectingRoom = true },
-                                onOpenMilestoneCard = viewModel::openMilestoneCard,
-                                onSelectScene = viewModel::selectScene,
-                            )
-                            AppTab.PROFILE -> SettingsScreen(
-                                userPrefs = prefs,
-                                totalFocusSeconds = totalFocusSec,
-                                totalTasksCompleted = totalTasksDone,
-                                onUpdateName = viewModel::updateDisplayName,
-                                onUpdateAlerts = viewModel::updateAlertPrefs,
-                                onResetSmartShuffle = viewModel::resetSmartShuffle,
-                                onSelectScene = viewModel::selectScene,
-                                onToggleAutoScene = viewModel::setAutoSceneByMode,
-                            )
+                        },
+                    ) { innerPadding ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .statusBarsPadding()
+                                .padding(bottom = innerPadding.calculateBottomPadding()),
+                        ) {
+                            when (currentTab) {
+                                AppTab.ROOM -> RoomHubScreen(
+                                    userPrefs = prefs,
+                                    tasks = tasks,
+                                    todayEconomy = todayEconomy,
+                                    streak = streak,
+                                    timerState = timerState,
+                                    radioState = radioState,
+                                    tracks = tracks,
+                                    localTracks = localTracks,
+                                    youTubeQueue = ytQueue,
+                                    greetingLine = greeting,
+                                    syncInProgress = syncInProgress,
+                                    onRefreshGreeting = viewModel::refreshGreeting,
+                                    onSetChillMode = viewModel::setChillMode,
+                                    onSetTimerPresets = viewModel::setTimerPresets,
+                                    onStartTimer = viewModel::startFocusTimer,
+                                    onPauseTimer = viewModel::pauseTimer,
+                                    onResumeTimer = viewModel::resumeTimer,
+                                    onStopTimer = viewModel::stopTimer,
+                                    onSkipTimerPhase = viewModel::skipTimerPhase,
+                                    onAddTask = viewModel::addTask,
+                                    onToggleTask = viewModel::toggleTaskCompleted,
+                                    onDeleteTask = viewModel::deleteTask,
+                                    onSyncTodoist = { viewModel.syncTodoist(silent = false) },
+                                    onToggleRadioPlay = viewModel::toggleRadioPlay,
+                                    onPlayTrack = viewModel::playRadioTrack,
+                                    onPlayLocalTrack = viewModel::playLocalTrack,
+                                    onImportLocalUris = viewModel::importLocalAudioUris,
+                                    onDeleteLocalTrack = viewModel::deleteLocalTrack,
+                                    onAddYouTubeLink = viewModel::addYouTubeLink,
+                                    onDeleteYouTubeItem = viewModel::deleteYouTubeItem,
+                                    onNextSmartTrack = viewModel::nextSmartRadioTrack,
+                                    onLikeCurrentTrack = viewModel::likeCurrentTrack,
+                                    onOpenRoomInspector = { inspectingRoom = true },
+                                    onSelectScene = viewModel::selectScene,
+                                    onNextScene = viewModel::cycleNextScene,
+                                    onToggleAutoScene = viewModel::setAutoSceneByMode,
+                                    onEnterMinimalMode = { viewModel.setMinimalMode(true) },
+                                )
+                                AppTab.REWARDS -> RewardsScreen(
+                                    userPrefs = prefs,
+                                    todayEconomy = todayEconomy,
+                                    streak = streak,
+                                    shopItems = shopItems,
+                                    badges = badges,
+                                    onPurchaseItem = viewModel::purchaseItem,
+                                    onToggleEquip = viewModel::toggleEquipItem,
+                                    onOpenRoomInspector = { inspectingRoom = true },
+                                    onOpenMilestoneCard = viewModel::openMilestoneCard,
+                                    onSelectScene = viewModel::selectScene,
+                                )
+                                AppTab.PROFILE -> SettingsScreen(
+                                    userPrefs = prefs,
+                                    totalFocusSeconds = totalFocusSec,
+                                    totalTasksCompleted = totalTasksDone,
+                                    syncInProgress = syncInProgress,
+                                    onUpdateName = viewModel::updateDisplayName,
+                                    onUpdateAlerts = viewModel::updateAlertPrefs,
+                                    onResetSmartShuffle = viewModel::resetSmartShuffle,
+                                    onSelectScene = viewModel::selectScene,
+                                    onToggleAutoScene = viewModel::setAutoSceneByMode,
+                                    onToggleLiveAnimation = viewModel::setLiveAnimationEnabled,
+                                    onSaveTodoistToken = viewModel::saveTodoistToken,
+                                    onSyncTodoist = { viewModel.syncTodoist(silent = false) },
+                                    onExportCsv = viewModel::exportSpreadsheetCsv,
+                                    onSignOut = viewModel::signOut,
+                                )
+                            }
                         }
                     }
-                }
 
-                // Celebratory sparkle & strawberry particle burst on completions
-                CelebrationBurstOverlay(triggerId = celebrationId)
+                    CelebrationBurstOverlay(triggerId = celebrationId)
 
-                // Shareable-style Milestone Celebration Card Dialog
-                milestoneDialog?.let { badge ->
-                    val unlocked = badge.unlockedAt != null
-                    AlertDialog(
-                        onDismissRequest = viewModel::dismissMilestoneDialog,
-                        title = {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(badge.iconEmoji, fontSize = 44.sp)
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = badge.title,
-                                    textAlign = TextAlign.Center,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                )
-                            }
-                        },
-                        text = {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    text = badge.subtitle,
-                                    textAlign = TextAlign.Center,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = StrawberryBlush.copy(alpha = 0.16f),
-                                ) {
-                                    Text(
-                                        text = if (unlocked) {
-                                            "Unlocked! +${badge.bonusStrawberries} 🍓 Bonus Claimed"
-                                        } else {
-                                            "Reach a ${badge.milestoneDays}-day streak to earn +${badge.bonusStrawberries} 🍓"
-                                        },
-                                        color = StrawberryBlush,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                    )
+                    milestoneDialog?.let { badge ->
+                        val unlocked = badge.unlockedAt != null
+                        AlertDialog(
+                            onDismissRequest = viewModel::dismissMilestoneDialog,
+                            title = {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                                    Text(badge.iconEmoji, fontSize = 42.sp)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(badge.title, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall)
                                 }
-                            }
-                        },
-                        confirmButton = {
-                            Button(
-                                onClick = viewModel::dismissMilestoneDialog,
-                                colors = ButtonDefaults.buttonColors(containerColor = StrawberryBlush),
-                            ) {
-                                Text(if (unlocked) "Keep Going! 🍓" else "Close")
-                            }
-                        },
-                    )
+                            },
+                            text = {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                                    Text(badge.subtitle, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+                                    Spacer(Modifier.height(10.dp))
+                                    Surface(shape = RoundedCornerShape(50), color = c.accentMuted) {
+                                        Text(
+                                            text = if (unlocked) "Unlocked! +${badge.bonusStrawberries} ◈ Bonus"
+                                            else "Reach ${badge.milestoneDays}-day streak for +${badge.bonusStrawberries} ◈",
+                                            color = c.accent,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        )
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = viewModel::dismissMilestoneDialog,
+                                    colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = Color.White),
+                                ) { Text("Close") }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -278,10 +303,7 @@ private fun StrawbieRootApp(viewModel: MainViewModel) {
 }
 
 @Composable
-private fun FloatingGlassNavBar(
-    currentTab: AppTab,
-    onSelect: (AppTab) -> Unit,
-) {
+private fun FloatingGlassNavBar(currentTab: AppTab, onSelect: (AppTab) -> Unit) {
     val c = LocalStrawbieColors.current
     Box(
         modifier = Modifier
@@ -320,7 +342,7 @@ private fun FloatingGlassNavBar(
                             Icon(
                                 imageVector = tab.icon,
                                 contentDescription = tab.label,
-                                tint = if (selected) StrawberryBlush else c.textSecondary,
+                                tint = if (selected) c.accent else c.textSecondary,
                                 modifier = Modifier.size(20.dp),
                             )
                             Text(

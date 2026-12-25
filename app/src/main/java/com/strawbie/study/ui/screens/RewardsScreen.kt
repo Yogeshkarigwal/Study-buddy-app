@@ -56,8 +56,6 @@ import com.strawbie.study.data.repository.StreakSummary
 import com.strawbie.study.ui.components.GlassCard
 import com.strawbie.study.ui.theme.HoneyGold
 import com.strawbie.study.ui.theme.LocalStrawbieColors
-import com.strawbie.study.ui.theme.MatchaSage
-import com.strawbie.study.ui.theme.StrawberryBlush
 
 @Composable
 fun RewardsScreen(
@@ -87,7 +85,7 @@ fun RewardsScreen(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Header + Strawberry Balance
+        // Header + Spark Balance
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -100,17 +98,17 @@ fun RewardsScreen(
                     color = c.textPrimary,
                 )
                 Text(
-                    text = "Daily cap: $earnedToday / $DAILY_STRAWBERRY_CAP Strawberries earned",
+                    text = "Daily cap: $earnedToday / $DAILY_STRAWBERRY_CAP Sparks earned",
                     style = MaterialTheme.typography.labelSmall,
                     color = c.textSecondary,
                 )
             }
             Surface(
                 shape = RoundedCornerShape(50),
-                color = StrawberryBlush,
+                color = c.accent,
             ) {
                 Text(
-                    text = "🍓 ${userPrefs.strawberryBalance}",
+                    text = "◈ ${userPrefs.strawberryBalance}",
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
@@ -234,11 +232,11 @@ fun RewardsScreen(
                 }
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = if (streak.qualifiedToday) MatchaSage.copy(alpha = 0.25f) else c.accentMuted,
+                    color = if (streak.qualifiedToday) c.secondary.copy(alpha = 0.25f) else c.accentMuted,
                 ) {
                     Text(
                         text = if (streak.qualifiedToday) "Today Done ✓" else "1 task or focus",
-                        color = if (streak.qualifiedToday) MatchaSage else c.textPrimary,
+                        color = if (streak.qualifiedToday) c.secondary else c.textPrimary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -258,19 +256,19 @@ fun RewardsScreen(
                         Surface(
                             shape = CircleShape,
                             color = when {
-                                day.qualified -> StrawberryBlush
+                                day.qualified -> c.accent
                                 day.isToday -> c.accentMuted
                                 else -> c.chipFill
                             },
                             border = BorderStroke(
                                 if (day.isToday) 1.5.dp else 1.dp,
-                                if (day.isToday) StrawberryBlush else c.borderGlass,
+                                if (day.isToday) c.accent else c.borderGlass,
                             ),
                             modifier = Modifier.size(34.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = if (day.qualified) "🍓" else "·",
+                                    text = if (day.qualified) "◈" else "·",
                                     fontSize = if (day.qualified) 14.sp else 18.sp,
                                     color = c.textSecondary,
                                 )
@@ -290,7 +288,7 @@ fun RewardsScreen(
             Spacer(Modifier.height(12.dp))
             LinearProgressIndicator(
                 progress = { (streak.currentStreak.toFloat() / streak.nextMilestoneDays.toFloat()).coerceIn(0f, 1f) },
-                color = StrawberryBlush,
+                color = c.accent,
                 trackColor = c.borderGlass,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -299,7 +297,7 @@ fun RewardsScreen(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "+1 task · +1 focus timer · +1 daily streak (up to $DAILY_STRAWBERRY_CAP 🍓/day)",
+                text = "+1 task · +1 focus timer · +1 daily streak (up to $DAILY_STRAWBERRY_CAP ◈/day)",
                 fontSize = 11.sp,
                 color = c.textSecondary,
             )
@@ -314,8 +312,8 @@ fun RewardsScreen(
                 val active = mainTab == key
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = if (active) StrawberryBlush else c.surfaceGlass,
-                    border = BorderStroke(1.dp, if (active) StrawberryBlush else c.borderGlass),
+                    color = if (active) c.accent else c.surfaceGlass,
+                    border = BorderStroke(1.dp, if (active) c.accent else c.borderGlass),
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(16.dp))
@@ -352,7 +350,7 @@ fun RewardsScreen(
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = if (selected) c.accentMuted else c.chipFill,
-                        border = BorderStroke(1.dp, if (selected) StrawberryBlush else c.borderGlass),
+                        border = BorderStroke(1.dp, if (selected) c.accent else c.borderGlass),
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .clickable { categoryFilter = key },
@@ -416,7 +414,7 @@ fun RewardsScreen(
                                 color = c.textPrimary,
                             )
                             Text(
-                                text = "${badge.subtitle} · +${badge.bonusStrawberries} 🍓 bonus",
+                                text = "${badge.subtitle} · +${badge.bonusStrawberries} ◈ bonus",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = c.textSecondary,
                             )
@@ -425,7 +423,7 @@ fun RewardsScreen(
                             text = if (unlocked) "View Card" else "${badge.milestoneDays}d",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (unlocked) StrawberryBlush else c.textSecondary,
+                            color = if (unlocked) c.accent else c.textSecondary,
                         )
                     }
                 }
@@ -515,13 +513,13 @@ private fun ShopItemRow(
                     onClick = onBuy,
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (canAfford) StrawberryBlush else c.chipFill,
+                        containerColor = if (canAfford) c.accent else c.chipFill,
                         contentColor = if (canAfford) Color.White else c.textSecondary,
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     Text(
-                        text = "🍓 ${item.costStrawberries}",
+                        text = "◈ ${item.costStrawberries}",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -529,12 +527,12 @@ private fun ShopItemRow(
             } else if (item.category == "SONG") {
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = MatchaSage.copy(alpha = 0.25f),
+                    color = c.secondary.copy(alpha = 0.25f),
                 ) {
                     Text(
                         text = "In Radio",
                         fontSize = 11.sp,
-                        color = MatchaSage,
+                        color = c.secondary,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     )
@@ -545,7 +543,7 @@ private fun ShopItemRow(
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(
                         1.dp,
-                        if (item.isEquipped) StrawberryBlush else c.borderGlass,
+                        if (item.isEquipped) c.accent else c.borderGlass,
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
@@ -558,7 +556,7 @@ private fun ShopItemRow(
                         },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (item.isEquipped) StrawberryBlush else c.textPrimary,
+                        color = if (item.isEquipped) c.accent else c.textPrimary,
                     )
                 }
             }

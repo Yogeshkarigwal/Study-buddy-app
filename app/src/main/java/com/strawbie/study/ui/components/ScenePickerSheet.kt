@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.sp
 import com.strawbie.study.data.model.LabScene
 import com.strawbie.study.data.model.LabScenes
 import com.strawbie.study.ui.theme.LocalStrawbieColors
-import com.strawbie.study.ui.theme.StrawberryBlush
 
 @Composable
 fun SceneThumbnailStrip(
@@ -67,7 +66,7 @@ fun SceneThumbnailStrip(
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(
                     width = if (selected) 2.5.dp else 1.dp,
-                    color = if (selected) StrawberryBlush else c.borderGlass,
+                    color = if (selected) c.accent else c.borderGlass,
                 ),
                 modifier = Modifier
                     .width(96.dp)
@@ -95,7 +94,7 @@ fun SceneThumbnailStrip(
                     if (selected) {
                         Surface(
                             shape = CircleShape,
-                            color = StrawberryBlush,
+                            color = c.accent,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(6.dp)
@@ -167,7 +166,7 @@ fun SceneGallerySheetContent(
             Button(
                 onClick = onNextScene,
                 shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = StrawberryBlush),
+                colors = ButtonDefaults.buttonColors(containerColor = c.accent),
             ) {
                 Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(5.dp))
@@ -202,7 +201,7 @@ fun SceneGallerySheetContent(
                 checked = autoSceneByMode,
                 onCheckedChange = onToggleAutoMode,
                 colors = SwitchDefaults.colors(
-                    checkedTrackColor = StrawberryBlush,
+                    checkedTrackColor = c.accent,
                     checkedThumbColor = Color.White,
                 ),
             )

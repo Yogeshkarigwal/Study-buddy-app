@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Offline-friendly permissions for timer, reminders, and 24/7 radio -->
+    <!-- Network permission for optional Todoist two-way sync and official YouTube embeds -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Offline-friendly permissions for timer, reminders, and background music -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -19,12 +22,14 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
         android:theme="@style/Theme.Strawbie">
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
+            android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:theme="@style/Theme.Strawbie">
@@ -34,7 +39,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Persistent Focus Timer Foreground Service (Dynamic Island / Live Update style) -->
+        <!-- Persistent Focus Timer Foreground Service -->
         <service
             android:name=".service.FocusTimerService"
             android:enabled="true"
@@ -45,7 +50,7 @@
                 android:value="Persistent study focus countdown and open-ended timer notification with pause and stop controls" />
         </service>
 
-        <!-- 24/7 Strawbie Radio Media3 Foreground Service -->
+        <!-- Background Focus Audio / Local Library Media3 Service -->
         <service
             android:name=".service.StrawbieRadioService"
             android:enabled="true"
@@ -56,11 +61,21 @@
             </intent-filter>
         </service>
 
-        <!-- Task Reminder Broadcast Receiver -->
         <receiver
             android:name=".service.TaskReminderReceiver"
             android:enabled="true"
             android:exported="false" />
+
+        <!-- FileProvider for exporting study logs as CSV spreadsheets -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
     </application>
 

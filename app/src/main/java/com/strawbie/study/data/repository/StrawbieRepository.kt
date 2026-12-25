@@ -1,20 +1,28 @@
 package com.strawbie.study.data.repository
 
+import android.content.Context
 import com.strawbie.study.data.db.DailyEconomyEntity
 import com.strawbie.study.data.db.FocusSessionEntity
+import com.strawbie.study.data.db.LocalAudioTrackEntity
 import com.strawbie.study.data.db.MilestoneBadgeEntity
 import com.strawbie.study.data.db.RadioTrackEntity
 import com.strawbie.study.data.db.SeedCatalog
 import com.strawbie.study.data.db.ShopItemEntity
 import com.strawbie.study.data.db.StrawbieDatabase
 import com.strawbie.study.data.db.TaskEntity
+import com.strawbie.study.data.db.UserAccountEntity
+import com.strawbie.study.data.db.YouTubeQueueItemEntity
 import com.strawbie.study.data.prefs.UserPreferencesRepository
 import com.strawbie.study.data.prefs.UserPrefs
+import com.strawbie.study.service.AuthSecurityHelper
+import com.strawbie.study.service.SpreadsheetExportHelper
+import com.strawbie.study.service.TodoistSyncResult
+import com.strawbie.study.service.TodoistSyncService
 import com.strawbie.study.util.DayKeyHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
+import java.io.File
 import kotlin.random.Random
 
 const val DAILY_STRAWBERRY_CAP = 20
@@ -43,6 +51,11 @@ sealed interface PurchaseResult {
     data object NotFound : PurchaseResult
 }
 
+sealed interface AuthResult {
+    data class Success(val account: UserAccountEntity) : AuthResult
+    data class Error(val message: String) : AuthResult
+}
+
 data class CompletionFeedback(
     val strawberriesAdded: Int,
     val capReached: Boolean,
@@ -57,12 +70,17 @@ class StrawbieRepository(
     private val taskDao = db.taskDao()
     private val focusDao = db.focusSessionDao()
     private val radioDao = db.radioTrackDao()
+    private val localAudioDao = db.localAudioTrackDao()
+    private val youTubeDao = db.youTubeQueueDao()
+    private val accountDao = db.userAccountDao()
     private val shopDao = db.shopItemDao()
     private val economyDao = db.dailyEconomyDao()
     private val badgeDao = db.milestoneBadgeDao()
 
     val userPrefs: Flow<UserPrefs> = prefs.prefsFlow
     val allTracks: Flow<List<RadioTrackEntity>> = radioDao.observeAll()
+    val localTracks: Flow<List<LocalAudioTrackEntity>> = localAudioDao.observeAll()
+    val youTubeQueue: Flow<List<YouTubeQueueItemEntity>> = youTubeDao.observeAll()
     val allShopItems: Flow<List<ShopItemEntity>> = shopDao.observeAll()
     val equippedItems: Flow<List<ShopItemEntity>> = shopDao.observeEquipped()
     val milestoneBadges: Flow<List<MilestoneBadgeEntity>> = badgeDao.observeAll()
@@ -70,7 +88,9 @@ class StrawbieRepository(
     val totalFocusSeconds: Flow<Long> = focusDao.observeTotalSeconds()
     val totalTasksCompleted: Flow<Int> = taskDao.observeTotalCompleted()
 
-    fun observeTodayTasks(dayKey: String): Flow<List<TaskEntity>> = taskDao.observeTasksForDay(dayKey)
+    fun observeTodayTasks(dayKey: String, ownerEmail: String): Flow<List<TaskEntity>> =
+        taskDao.observeTasksForUserAndDay(dayKey, ownerEmail)
+
     fun observeTodayEconomy(dayKey: String): Flow<DailyEconomyEntity?> = economyDao.observeDay(dayKey)
     fun observeTodayFocusSeconds(dayKey: String): Flow<Long> = focusDao.observeSecondsForDay(dayKey)
 
@@ -104,17 +124,92 @@ class StrawbieRepository(
         }
     }
 
+    // ---------------- Accounts (Local Salted SHA-256 Email Auth) ----------------
+
+    suspend fun registerEmailAccount(name: String, email: String, password: String): AuthResult {
+        val cleanEmail = email.trim().lowercase()
+        if (!AuthSecurityHelper.isValidEmail(cleanEmail)) {
+            return AuthResult.Error("Please enter a valid email address.")
+        }
+        if (password.length < 4) {
+            return AuthResult.Error("Password must be at least 4 characters.")
+        }
+        val existing = accountDao.getByEmail(cleanEmail)
+        if (existing != null) {
+            return AuthResult.Error("An account with this email already exists — try Sign In.")
+        }
+        val salt = AuthSecurityHelper.generateSalt()
+        val hash = AuthSecurityHelper.hashPassword(password, salt)
+        val account = UserAccountEntity(
+            email = cleanEmail,
+            displayName = name.trim().ifBlank { cleanEmail.substringBefore("@") },
+            passwordHash = hash,
+            salt = salt,
+            provider = "EMAIL",
+        )
+        accountDao.upsert(account)
+        prefs.setActiveAccount(account.email, account.displayName, "EMAIL")
+        return AuthResult.Success(account)
+    }
+
+    suspend fun signInEmailAccount(email: String, password: String): AuthResult {
+        val cleanEmail = email.trim().lowercase()
+        if (!AuthSecurityHelper.isValidEmail(cleanEmail)) {
+            return AuthResult.Error("Please enter a valid email address.")
+        }
+        val account = accountDao.getByEmail(cleanEmail)
+            ?: return AuthResult.Error("No local account found for $cleanEmail. Tap Sign Up first.")
+        val candidateHash = AuthSecurityHelper.hashPassword(password, account.salt)
+        if (candidateHash != account.passwordHash) {
+            return AuthResult.Error("Incorrect password.")
+        }
+        prefs.setActiveAccount(account.email, account.displayName, account.provider)
+        return AuthResult.Success(account)
+    }
+
+    suspend fun continueAsGuest(displayName: String) {
+        prefs.setActiveAccount("guest", displayName.ifBlank { "Builder" }, "GUEST")
+    }
+
+    suspend fun signOut() {
+        prefs.signOutToLogin()
+    }
+
+    suspend fun exportSpreadsheetCsv(context: Context): File {
+        val p = prefs.prefsFlow.first()
+        return SpreadsheetExportHelper.exportStudyLogCsv(
+            context = context,
+            ownerEmail = p.activeUserEmail,
+            tasks = taskDao.getAllTasks(),
+            sessions = focusDao.getAllSessions(),
+            economyDays = economyDao.getAllDays(),
+        )
+    }
+
+    // ---------------- Tasks + Todoist Two-Way Sync ----------------
+
     suspend fun addTask(
         title: String,
         emoji: String,
         reminderMinutesOfDay: Int? = null,
     ): TaskEntity {
+        val p = prefs.prefsFlow.first()
         val cleanTitle = title.trim()
+        var todoistId: String? = null
+        if (p.todoistApiToken.isNotBlank()) {
+            try {
+                todoistId = TodoistSyncService.createTask(p.todoistApiToken, cleanTitle)
+            } catch (_: Exception) {
+                // Works offline seamlessly; next Sync pushes it automatically.
+            }
+        }
         val task = TaskEntity(
             title = cleanTitle,
-            emoji = emoji.ifBlank { "🍓" },
+            emoji = emoji.ifBlank { "◈" },
             dayKey = DayKeyHelper.currentDayKey(),
             reminderMinutesOfDay = reminderMinutesOfDay,
+            todoistId = todoistId,
+            ownerEmail = p.activeUserEmail,
         )
         val id = taskDao.upsert(task)
         return task.copy(id = id)
@@ -122,6 +217,13 @@ class StrawbieRepository(
 
     suspend fun deleteTask(task: TaskEntity) {
         taskDao.delete(task)
+        val token = prefs.prefsFlow.first().todoistApiToken
+        if (token.isNotBlank() && !task.todoistId.isNullOrBlank()) {
+            try {
+                TodoistSyncService.deleteTask(token, task.todoistId)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     suspend fun restoreTask(task: TaskEntity) {
@@ -138,6 +240,14 @@ class StrawbieRepository(
         )
         taskDao.update(updated)
 
+        val token = prefs.prefsFlow.first().todoistApiToken
+        if (token.isNotBlank() && !task.todoistId.isNullOrBlank()) {
+            try {
+                TodoistSyncService.setTaskCompleted(token, task.todoistId, nowCompleted)
+            } catch (_: Exception) {
+            }
+        }
+
         if (!shouldGrantReward) {
             return CompletionFeedback(
                 strawberriesAdded = 0,
@@ -148,6 +258,57 @@ class StrawbieRepository(
         }
         return awardDailyActivity(isTask = true, focusMinutesAdded = 0)
     }
+
+    suspend fun syncWithTodoist(): TodoistSyncResult {
+        val p = prefs.prefsFlow.first()
+        val result = TodoistSyncService.syncTwoWay(
+            token = p.todoistApiToken,
+            taskDao = taskDao,
+            ownerEmail = p.activeUserEmail,
+        )
+        if (result.success) {
+            prefs.setTodoistLastSyncAt(System.currentTimeMillis())
+        }
+        return result
+    }
+
+    // ---------------- Local Music Library & YouTube Queue ----------------
+
+    suspend fun addLocalTrack(title: String, artist: String, uriString: String, durationMs: Long): LocalAudioTrackEntity {
+        val existing = localAudioDao.findByUri(uriString)
+        if (existing != null) return existing
+        val item = LocalAudioTrackEntity(
+            title = title.ifBlank { "My Song" },
+            artist = artist.ifBlank { "My Library" },
+            uriString = uriString,
+            durationMs = durationMs,
+        )
+        val id = localAudioDao.insert(item)
+        return item.copy(id = id)
+    }
+
+    suspend fun deleteLocalTrack(track: LocalAudioTrackEntity) {
+        localAudioDao.delete(track)
+    }
+
+    suspend fun addYouTubeItem(title: String, url: String, videoId: String?, playlistId: String?): YouTubeQueueItemEntity {
+        val item = YouTubeQueueItemEntity(
+            title = title.ifBlank {
+                if (playlistId != null) "YouTube Playlist" else "YouTube Track"
+            },
+            url = url.trim(),
+            videoId = videoId,
+            playlistId = playlistId,
+        )
+        val id = youTubeDao.insert(item)
+        return item.copy(id = id)
+    }
+
+    suspend fun deleteYouTubeItem(item: YouTubeQueueItemEntity) {
+        youTubeDao.delete(item)
+    }
+
+    // ---------------- Focus Sessions, Sparks Economy & Streaks ----------------
 
     suspend fun recordFocusSession(
         mode: String,
@@ -170,12 +331,7 @@ class StrawbieRepository(
         focusDao.insert(session)
 
         if (!qualifiesForReward) {
-            return CompletionFeedback(
-                strawberriesAdded = 0,
-                capReached = false,
-                streakBonusAdded = 0,
-                unlockedMilestone = null,
-            )
+            return CompletionFeedback(0, false, 0, null)
         }
         val minutes = (completedSeconds / 60L).toInt().coerceAtLeast(1)
         return awardDailyActivity(isTask = false, focusMinutesAdded = minutes)
@@ -196,7 +352,6 @@ class StrawbieRepository(
         var streakBonus = 0
         var streakBonusGranted = existing.streakBonusGranted
 
-        // Award +1 streak strawberry the first time today qualifies (respecting 20/day cap).
         if (!streakBonusGranted) {
             streakBonusGranted = true
             val capLeftForStreak = (DAILY_STRAWBERRY_CAP - afterActivityEarned).coerceAtLeast(0)
@@ -219,7 +374,6 @@ class StrawbieRepository(
             prefs.addStrawberries(totalAddedNow)
         }
 
-        // Update best streak & check milestone unlocks (7, 30, 100, 365).
         val allDays = economyDao.getAllDays()
         val currentPrefs = prefs.prefsFlow.first()
         val summary = computeStreakSummary(allDays, currentPrefs.bestStreak)
@@ -227,12 +381,7 @@ class StrawbieRepository(
 
         val unlocked = checkAndUnlockMilestones(summary.currentStreak)
 
-        return CompletionFeedback(
-            strawberriesAdded = activityReward,
-            capReached = capReached,
-            streakBonusAdded = streakBonus,
-            unlockedMilestone = unlocked,
-        )
+        return CompletionFeedback(activityReward, capReached, streakBonus, unlocked)
     }
 
     private suspend fun checkAndUnlockMilestones(currentStreak: Int): MilestoneBadgeEntity? {
@@ -253,9 +402,7 @@ class StrawbieRepository(
 
     suspend fun markMilestoneCelebrated(days: Int) {
         val badge = badgeDao.getByDays(days) ?: return
-        if (!badge.celebrated) {
-            badgeDao.update(badge.copy(celebrated = true))
-        }
+        if (!badge.celebrated) badgeDao.update(badge.copy(celebrated = true))
     }
 
     suspend fun purchaseShopItem(itemId: String): PurchaseResult {
@@ -264,18 +411,10 @@ class StrawbieRepository(
 
         val currentPrefs = prefs.prefsFlow.first()
         if (currentPrefs.strawberryBalance < item.costStrawberries) {
-            return PurchaseResult.InsufficientStrawberries(
-                needed = item.costStrawberries,
-                have = currentPrefs.strawberryBalance,
-            )
+            return PurchaseResult.InsufficientStrawberries(item.costStrawberries, currentPrefs.strawberryBalance)
         }
-
-        val spent = prefs.spendStrawberries(item.costStrawberries)
-        if (!spent) {
-            return PurchaseResult.InsufficientStrawberries(
-                needed = item.costStrawberries,
-                have = currentPrefs.strawberryBalance,
-            )
+        if (!prefs.spendStrawberries(item.costStrawberries)) {
+            return PurchaseResult.InsufficientStrawberries(item.costStrawberries, currentPrefs.strawberryBalance)
         }
 
         val autoEquip = item.category == "DESK" || item.category == "CHARM"
@@ -304,25 +443,18 @@ class StrawbieRepository(
         }
     }
 
-    /**
-     * Smart Shuffle: Guarantees every unlocked track plays once before repeating,
-     * weighted slightly by user like/skip preferences.
-     */
     suspend fun pickNextTrack(currentTrackId: String?): RadioTrackEntity? {
         val unlocked = radioDao.getUnlocked()
         if (unlocked.isEmpty()) return null
 
         var candidates = unlocked.filter { !it.playedInCycle && it.id != currentTrackId }
         if (candidates.isEmpty()) {
-            // Every track has been played in this cycle — start a fresh cycle!
             radioDao.resetShuffleCycle()
             candidates = unlocked.filter { it.id != currentTrackId }.ifEmpty { unlocked }
         }
 
-        // Preference weighting: likes boost weight, skips reduce weight (floor = 1).
         val weighted = candidates.map { track ->
-            val weight = (3 + track.likes * 2 - track.skips).coerceIn(1, 12)
-            track to weight
+            track to (3 + track.likes * 2 - track.skips).coerceIn(1, 12)
         }
         val totalWeight = weighted.sumOf { it.second }
         var roll = Random.nextInt(totalWeight)
@@ -334,12 +466,7 @@ class StrawbieRepository(
                 break
             }
         }
-        radioDao.update(
-            picked.copy(
-                playedInCycle = true,
-                lastPlayedAt = System.currentTimeMillis(),
-            )
-        )
+        radioDao.update(picked.copy(playedInCycle = true, lastPlayedAt = System.currentTimeMillis()))
         prefs.setLastRadioTrackId(picked.id)
         return picked
     }
@@ -380,7 +507,6 @@ class StrawbieRepository(
         }
 
         val qualifiedToday = isQualified(todayKey)
-        // Walk backward from today (or yesterday if today isn't completed yet).
         var cursor = if (qualifiedToday) today else today.minusDays(1)
         var currentStreak = 0
         while (isQualified(DayKeyHelper.dayKeyFromDate(cursor))) {

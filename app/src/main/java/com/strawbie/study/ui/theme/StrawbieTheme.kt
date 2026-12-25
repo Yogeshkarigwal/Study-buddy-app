@@ -12,17 +12,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.strawbie.study.data.model.LabScenes
+import com.strawbie.study.data.model.ScenePalette
 
-val StrawberryBlush = Color(0xFFFF7B89)
-val StrawberryDeep = Color(0xFFD94F62)
-val StrawberrySoft = Color(0xFFFFD6DC)
-val WarmCream = Color(0xFFFFF6EE)
-val EspressoInk = Color(0xFF3A262A)
-val SoftCocoa = Color(0xFF6B4F55)
-val MatchaSage = Color(0xFF7CB28A)
-val HoneyGold = Color(0xFFF6C26B)
-val TwilightIndigo = Color(0xFF1A1730)
-val LavenderMist = Color(0xFFB9A8EA)
+val DefaultAccent = Color(0xFFD07A42)
+val StudioSage = Color(0xFF6B9E78)
+val StudioAmber = Color(0xFFE8B45E)
+
+// Kept as alias names so older references stay clean & dynamically colored.
+val StrawberryBlush = DefaultAccent
+val MatchaSage = StudioSage
+val HoneyGold = StudioAmber
 
 data class StrawbieGlassColors(
     val isDark: Boolean,
@@ -32,43 +32,56 @@ data class StrawbieGlassColors(
     val textPrimary: Color,
     val textSecondary: Color,
     val accent: Color,
+    val accentDeep: Color,
     val accentMuted: Color,
+    val secondary: Color,
     val chipFill: Color,
     val navBarFill: Color,
     val roomTint: Color,
 )
 
-private val StudyGlassColors = StrawbieGlassColors(
-    isDark = false,
-    surfaceGlass = Color(0xCCFFF8F3),
-    surfaceGlassStrong = Color(0xEBFFFDFB),
-    borderGlass = Color(0x88FFFFFF),
-    textPrimary = Color(0xFF3A262A),
-    textSecondary = Color(0xFF72555B),
-    accent = StrawberryBlush,
-    accentMuted = Color(0x38FF7B89),
-    chipFill = Color(0xB8FFFFFF),
-    navBarFill = Color(0xE0FFF7F1),
-    roomTint = Color(0x18FFE0C4),
-)
+private fun ScenePalette.toGlassColors(forceDark: Boolean): StrawbieGlassColors {
+    val dark = forceDark || isDark
+    return if (forceDark && !isDark) {
+        StrawbieGlassColors(
+            isDark = true,
+            surfaceGlass = Color(0xC2181E2B),
+            surfaceGlassStrong = Color(0xE81E2636),
+            borderGlass = accent.copy(alpha = 0.42f),
+            textPrimary = Color(0xFFF3F6FA),
+            textSecondary = Color(0xFFB5C1D0),
+            accent = accent,
+            accentDeep = accentDeep,
+            accentMuted = accent.copy(alpha = 0.28f),
+            secondary = secondary,
+            chipFill = Color(0x66222C3D),
+            navBarFill = Color(0xE3141A26),
+            roomTint = Color(0x400E1320),
+        )
+    } else {
+        StrawbieGlassColors(
+            isDark = dark,
+            surfaceGlass = surfaceGlass,
+            surfaceGlassStrong = surfaceGlassStrong,
+            borderGlass = borderGlass,
+            textPrimary = textPrimary,
+            textSecondary = textSecondary,
+            accent = accent,
+            accentDeep = accentDeep,
+            accentMuted = accent.copy(alpha = if (dark) 0.28f else 0.19f),
+            secondary = secondary,
+            chipFill = chipFill,
+            navBarFill = navBarFill,
+            roomTint = if (dark) Color(0x280D111D) else Color(0x10FFE2C2),
+        )
+    }
+}
 
-private val ChillGlassColors = StrawbieGlassColors(
-    isDark = true,
-    surfaceGlass = Color(0xBD1E1A36),
-    surfaceGlassStrong = Color(0xE6251F42),
-    borderGlass = Color(0x45D6CCFF),
-    textPrimary = Color(0xFFF8F2FF),
-    textSecondary = Color(0xFFCBBEE6),
-    accent = StrawberryBlush,
-    accentMuted = Color(0x44FF7B89),
-    chipFill = Color(0x40332C59),
-    navBarFill = Color(0xDF1B1730),
-    roomTint = Color(0x4816112E),
-)
+val LocalStrawbieColors = staticCompositionLocalOf {
+    LabScenes.all.first().palette.toGlassColors(forceDark = false)
+}
 
-val LocalStrawbieColors = staticCompositionLocalOf { StudyGlassColors }
-
-private val StrawbieTypography = Typography(
+private val StudioTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
@@ -126,35 +139,44 @@ private val StrawbieTypography = Typography(
 @Composable
 fun StrawbieTheme(
     isChillMode: Boolean,
+    sceneId: String = "BRICK_DAWN",
+    autoSceneByMode: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val glass = if (isChillMode) ChillGlassColors else StudyGlassColors
-    val colorScheme = if (isChillMode) {
+    val effectiveSceneId = if (autoSceneByMode) {
+        if (isChillMode) "PROBING" else "BRICK_DAWN"
+    } else {
+        sceneId
+    }
+    val scene = LabScenes.byId(effectiveSceneId)
+    val glass = scene.palette.toGlassColors(forceDark = isChillMode)
+
+    val colorScheme = if (glass.isDark) {
         darkColorScheme(
-            primary = StrawberryBlush,
+            primary = glass.accent,
             onPrimary = Color.White,
-            secondary = LavenderMist,
-            background = TwilightIndigo,
-            surface = Color(0xFF231E3D),
-            onBackground = Color(0xFFF8F2FF),
-            onSurface = Color(0xFFF8F2FF),
+            secondary = glass.secondary,
+            background = Color(0xFF121722),
+            surface = Color(0xFF192130),
+            onBackground = glass.textPrimary,
+            onSurface = glass.textPrimary,
         )
     } else {
         lightColorScheme(
-            primary = StrawberryBlush,
+            primary = glass.accent,
             onPrimary = Color.White,
-            secondary = MatchaSage,
-            background = WarmCream,
-            surface = Color(0xFFFFFBF7),
-            onBackground = EspressoInk,
-            onSurface = EspressoInk,
+            secondary = glass.secondary,
+            background = Color(0xFFF9F3EC),
+            surface = Color(0xFFFFFCF8),
+            onBackground = glass.textPrimary,
+            onSurface = glass.textPrimary,
         )
     }
 
     CompositionLocalProvider(LocalStrawbieColors provides glass) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = StrawbieTypography,
+            typography = StudioTypography,
             content = content,
         )
     }
