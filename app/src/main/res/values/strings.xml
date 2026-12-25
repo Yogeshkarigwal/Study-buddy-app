@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Strawbie</string>
+    <string name="timer_channel_name">Focus Timer</string>
+    <string name="timer_channel_desc">Persistent live countdown for your study focus blocks and breaks</string>
+    <string name="alert_channel_name">Timer &amp; Task Alerts</string>
+    <string name="alert_channel_desc">Gentle completion notifications for focus blocks, breaks, and task reminders</string>
+    <string name="radio_channel_name">Strawbie Radio</string>
+    <string name="radio_channel_desc">24/7 cozy offline dreamwave and lo-fi beats</string>
+</resources>
