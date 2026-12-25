@@ -238,6 +238,9 @@ private fun FocusLabRootApp(viewModel: MainViewModel) {
                                     onSendTutorMessage = viewModel::sendTutorMessage,
                                     onStopTutorVoice = viewModel::stopTutorVoice,
                                     onClearTutorChat = viewModel::clearChatHistory,
+                                    onSetLocketEnabled = viewModel::setLocketEnabled,
+                                    onSetLocketMode = viewModel::setLocketMode,
+                                    onToggleLocketPackage = viewModel::toggleLocketPackage,
                                 )
                                 AppTab.REWARDS -> RewardsScreen(
                                     userPrefs = prefs,

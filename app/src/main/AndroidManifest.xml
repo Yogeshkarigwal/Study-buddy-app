@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Network permission for optional Todoist two-way sync and official YouTube embeds -->
+    <!-- Discover launchable user apps for Locket App Blocker on Android 11-16 without QUERY_ALL_PACKAGES -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <!-- Network permission for optional Todoist sync, Firebase Auth/Firestore, Gemini AI, and YouTube embeds -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Phase 3 Voice Tutor & Multimodal Camera Help -->
@@ -19,6 +27,10 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Optional Phase 4 Locket App Blocker permissions (granted manually by user in Settings) -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
         android:name=".StrawbieApplication"
@@ -44,6 +56,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Phase 4 Locket Shield Screen (shown when a blocked app opens) -->
+        <activity
+            android:name=".ui.LocketShieldActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:noHistory="true"
+            android:theme="@style/Theme.Strawbie" />
+
         <!-- Persistent Focus Timer Foreground Service -->
         <service
             android:name=".service.FocusTimerService"
@@ -66,12 +87,53 @@
             </intent-filter>
         </service>
 
+        <!-- Phase 4 Locket Accessibility Service -->
+        <service
+            android:name=".service.LocketAccessibilityService"
+            android:exported="true"
+            android:label="@string/locket_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/locket_accessibility_config" />
+        </service>
+
         <receiver
             android:name=".service.TaskReminderReceiver"
             android:enabled="true"
             android:exported="false" />
 
-        <!-- FileProvider for exporting study logs as CSV spreadsheets -->
+        <!-- Phase 4 Home Screen Widgets -->
+        <receiver
+            android:name=".widget.FocusTimerWidgetProvider"
+            android:exported="true"
+            android:label="Focus Lab Timer">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.strawbie.study.WIDGET_TIMER_TOGGLE" />
+                <action android:name="com.strawbie.study.WIDGET_TIMER_STOP" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/focus_timer_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.FocusListWidgetProvider"
+            android:exported="true"
+            android:label="Focus Lab My List">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/focus_list_widget_info" />
+        </receiver>
+
+        <!-- FileProvider for exporting study logs & camera snapshots -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

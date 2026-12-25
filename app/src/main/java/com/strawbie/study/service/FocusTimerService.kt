@@ -324,6 +324,7 @@ class FocusTimerService : Service() {
     private fun updateOngoingNotification(state: FocusTimerState) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(NotificationHelper.TIMER_NOTIFICATION_ID, buildOngoingNotification(state))
+        com.strawbie.study.widget.WidgetUpdater.refreshAll(this)
     }
 
     private fun buildOngoingNotification(state: FocusTimerState): Notification {

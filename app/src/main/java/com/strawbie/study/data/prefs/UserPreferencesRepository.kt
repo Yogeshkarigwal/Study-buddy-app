@@ -53,6 +53,11 @@ data class UserPrefs(
     val aiMemoryEnabled: Boolean = true,
     val aiCheckInsEnabled: Boolean = false,
     val aiVoiceAutoSpeak: Boolean = true,
+    // Phase 4 Locket App Blocker
+    val locketEnabled: Boolean = false,
+    val locketMode: String = "FOCUS_BLOCK",
+    val locketBlockedPackages: Set<String> = emptySet(),
+    val locketTempUnlockedUntilMillis: Long = 0L,
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -93,6 +98,10 @@ class UserPreferencesRepository(private val context: Context) {
         val AI_MEMORY_ENABLED = booleanPreferencesKey("ai_memory_enabled")
         val AI_CHECKINS_ENABLED = booleanPreferencesKey("ai_checkins_enabled")
         val AI_VOICE_AUTO_SPEAK = booleanPreferencesKey("ai_voice_auto_speak")
+        val LOCKET_ENABLED = booleanPreferencesKey("locket_enabled")
+        val LOCKET_MODE = stringPreferencesKey("locket_mode")
+        val LOCKET_BLOCKED_PACKAGES = androidx.datastore.preferences.core.stringSetPreferencesKey("locket_blocked_packages")
+        val LOCKET_TEMP_UNLOCKED_UNTIL = longPreferencesKey("locket_temp_unlocked_until")
     }
 
     val prefsFlow: Flow<UserPrefs> = context.dataStore.data.map { p ->
@@ -132,6 +141,10 @@ class UserPreferencesRepository(private val context: Context) {
             aiMemoryEnabled = p[Keys.AI_MEMORY_ENABLED] ?: true,
             aiCheckInsEnabled = p[Keys.AI_CHECKINS_ENABLED] ?: false,
             aiVoiceAutoSpeak = p[Keys.AI_VOICE_AUTO_SPEAK] ?: true,
+            locketEnabled = p[Keys.LOCKET_ENABLED] ?: false,
+            locketMode = p[Keys.LOCKET_MODE] ?: "FOCUS_BLOCK",
+            locketBlockedPackages = p[Keys.LOCKET_BLOCKED_PACKAGES] ?: emptySet(),
+            locketTempUnlockedUntilMillis = p[Keys.LOCKET_TEMP_UNLOCKED_UNTIL] ?: 0L,
         )
     }
 
@@ -181,6 +194,25 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setAiVoiceAutoSpeak(enabled: Boolean) {
         context.dataStore.edit { p -> p[Keys.AI_VOICE_AUTO_SPEAK] = enabled }
+    }
+
+    suspend fun setLocketEnabled(enabled: Boolean) {
+        context.dataStore.edit { p ->
+            p[Keys.LOCKET_ENABLED] = enabled
+            if (enabled) p[Keys.LOCKET_TEMP_UNLOCKED_UNTIL] = 0L
+        }
+    }
+
+    suspend fun setLocketMode(mode: String) {
+        context.dataStore.edit { p -> p[Keys.LOCKET_MODE] = mode }
+    }
+
+    suspend fun setLocketBlockedPackages(packages: Set<String>) {
+        context.dataStore.edit { p -> p[Keys.LOCKET_BLOCKED_PACKAGES] = packages }
+    }
+
+    suspend fun setLocketTempUnlockedUntil(epochMillis: Long) {
+        context.dataStore.edit { p -> p[Keys.LOCKET_TEMP_UNLOCKED_UNTIL] = epochMillis }
     }
 
     suspend fun signOutToLogin() {

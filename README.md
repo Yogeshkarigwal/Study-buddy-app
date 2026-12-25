@@ -6,8 +6,8 @@ A cozy, private, **100% offline-ready** AI study companion built with **Kotlin +
 
 Go to the [`version/`](version/) folder and tap the latest `.apk` file to download and install directly on your phone.
 
-- **Latest build:** `version/focus-lab-v0.6.0-phase3-ai.apk` (`versionCode = 5` — seamless in-place **Update** over v0.2.0–v0.5.0!)
-- **Phase 3 Complete:** Multimodal **Gemini 2.5 Flash AI Tutor** (Camera, Gallery, PDF), voice dictation + TTS barge-in, live **tool-calling** (timer, music, tasks, scenes, memory), offline command fallback, and **"What AI Remembers"** manager.
+- **Latest build:** `version/focus-lab-v0.7.0-phase4-locket.apk` (`versionCode = 6` — seamless in-place **Update** over v0.2.0–v0.6.0!)
+- **All 4 Blueprint Phases Complete:** Studio UI + Timer + My List (4 AM reset) → Offline Radio + Local Library + YouTube Queue + Rewards/Streaks/Landscape Inspector → Gemini 2.5 Flash Multimodal AI Tutor + Voice Barge-In + Tool-Calling + Memory Manager → **Locket App Blocker (1 ◈ early unlock) + Home Screen Widgets**.
 - **Cloud Stack:** Connected to free **Google Cloud Starter Tier** project **`brilliant-deployment-v3zd3`** (`asia-south1`) — Firebase Auth + named **Firestore Enterprise** database **`focus-lab-db`**.
 
 ## Completed Features

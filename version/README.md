@@ -5,9 +5,10 @@ Direct downloadable APKs tested for **Samsung Galaxy M34 (One UI 8.5 / Android 1
 > **Seamless In-Place Updates:** Every APK keeps the exact same package ID (`com.strawbie.study`), committed signing certificate (`app/debug.keystore`, SHA-256 `6D:7E:A8:6E:...`), and strictly incremented `versionCode`. Installing a newer APK shows **Update** and keeps all your data via safe Room migrations.
 
 ## Latest Version
-- **`focus-lab-v0.6.0-phase3-ai.apk`** (`versionCode = 5`) — **Phase 3 AI Companion Complete:** Gemini 2.5 Flash multimodal chat (`+` Camera, Photo Gallery, PDF/Document), voice dictation + TTS replies with instant Stop/barge-in, live tool-calling (timer, radio, tasks, scenes, memory), offline command fallback, and **"What AI Remembers"** manager with safe Room `MIGRATION_2_3`.
+- **`focus-lab-v0.7.0-phase4-locket.apk`** (`versionCode = 6`) — **Phase 4 Complete:** **Locket App Blocker** (`AccessibilityService` + focus shield + **1 ◈ Spark** early-unlock penalty + Focus Block auto-unlock on Break & Indefinite modes + searchable installed app picker) and **2 live Android Home Screen Widgets** (Focus Timer quick controls & My List + Streak). Zero Room schema changes — all existing data stays intact!
 
 ## Previous Versions
+- `focus-lab-v0.6.0-phase3-ai.apk` (`versionCode = 5`) — Phase 3 Gemini multimodal AI Tutor, voice barge-in, tool-calling, Memory manager.
 - `focus-lab-v0.5.0-cloud-sync.apk` (`versionCode = 4`) — Firebase Auth & Firestore Enterprise (`focus-lab-db`) cloud sync.
 - `focus-lab-v0.4.0.apk` (`versionCode = 3`) — Dynamic themes, animations, local music, YouTube queue, Zen/landscape, Todoist sync, email auth.
 - `strawbie-v0.3.0-custom-lab.apk` (`versionCode = 2`) — 6 custom hardware studio scenes & microchip logo.

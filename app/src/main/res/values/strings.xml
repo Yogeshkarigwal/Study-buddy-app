@@ -6,4 +6,8 @@
     <string name="alert_channel_desc">Gentle completion notifications for focus blocks, breaks, and task reminders</string>
     <string name="radio_channel_name">Focus Audio</string>
     <string name="radio_channel_desc">Background studio lo-fi tracks and your personal music library</string>
+    <string name="locket_service_label">Focus Lab — Locket Blocker</string>
+    <string name="locket_service_desc">Detects when a selected distracting app opens during an active Focus Lab lock and shows your focus shield screen. Does not read screen text, passwords, or messages.</string>
+    <string name="widget_timer_desc">Quick Focus Timer controls and live countdown</string>
+    <string name="widget_list_desc">Today\'s tasks, active streak, and Sparks balance</string>
 </resources>

@@ -364,6 +364,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             val syncNote = if (saved.todoistId != null) " (synced to Todoist)" else ""
             _toastEvents.emit(ToastEvent("Task added$syncNote"))
+            refreshWidgets()
         }
     }
 
@@ -382,6 +383,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _toastEvents.emit(ToastEvent(msg))
                 feedback.unlockedMilestone?.let { _milestoneDialog.value = it }
             }
+            refreshWidgets()
         }
     }
 
@@ -390,6 +392,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             TaskReminderScheduler.cancel(app, task.id)
             repo.deleteTask(task)
             _toastEvents.emit(ToastEvent("Removed \"${task.title}\"", undoTask = task))
+            refreshWidgets()
         }
     }
 
@@ -399,6 +402,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (task.reminderMinutesOfDay != null && userPrefs.value.taskRemindersEnabled) {
                 TaskReminderScheduler.schedule(app, task.id, task.title, task.emoji, task.reminderMinutesOfDay)
             }
+            refreshWidgets()
         }
     }
 
@@ -739,5 +743,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         voiceHelper.shutdown()
         super.onCleared()
+    }
+
+    // ---------------- Phase 4 Locket App Blocker & Widgets ----------------
+
+    fun setLocketEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repo.prefs.setLocketEnabled(enabled)
+            _toastEvents.emit(
+                ToastEvent(if (enabled) "Locket enabled" else "Locket paused")
+            )
+            refreshWidgets()
+        }
+    }
+
+    fun setLocketMode(mode: String) {
+        viewModelScope.launch {
+            repo.prefs.setLocketMode(mode)
+            _toastEvents.emit(
+                ToastEvent(if (mode == "INDEFINITE") "Locket set to Indefinite Lock" else "Locket set to Focus Block mode")
+            )
+        }
+    }
+
+    fun toggleLocketPackage(packageName: String) {
+        viewModelScope.launch {
+            val current = userPrefs.value.locketBlockedPackages.toMutableSet()
+            if (packageName in current) current.remove(packageName) else current.add(packageName)
+            repo.prefs.setLocketBlockedPackages(current)
+        }
+    }
+
+    fun refreshWidgets() {
+        com.strawbie.study.widget.WidgetUpdater.refreshAll(app)
     }
 }

@@ -161,6 +161,9 @@ fun RoomHubScreen(
     onSendTutorMessage: (String, Uri?, String?, String?) -> Unit,
     onStopTutorVoice: () -> Unit,
     onClearTutorChat: () -> Unit,
+    onSetLocketEnabled: (Boolean) -> Unit,
+    onSetLocketMode: (String) -> Unit,
+    onToggleLocketPackage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalStrawbieColors.current
@@ -171,6 +174,7 @@ fun RoomHubScreen(
     var showSceneSheet by remember { mutableStateOf(false) }
     var showLibrarySheet by remember { mutableStateOf(false) }
     var showAiTutorSheet by remember { mutableStateOf(false) }
+    var showLocketSheet by remember { mutableStateOf(false) }
     var playingYouTubeItem by remember { mutableStateOf<YouTubeQueueItemEntity?>(null) }
 
     val audioPickerLauncher = rememberLauncherForActivityResult(
@@ -295,6 +299,11 @@ fun RoomHubScreen(
                     leadingEmoji = "✨",
                     text = "AI Tutor",
                     onClick = { showAiTutorSheet = true },
+                )
+                GlassPill(
+                    leadingEmoji = if (userPrefs.locketEnabled) "🔐" else "🔓",
+                    text = if (userPrefs.locketEnabled) "Locket ON" else "Locket",
+                    onClick = { showLocketSheet = true },
                 )
                 if (userPrefs.todoistApiToken.isNotBlank()) {
                     GlassPill(
@@ -563,6 +572,22 @@ fun RoomHubScreen(
                     onStopTutorVoice()
                     showAiTutorSheet = false
                 },
+            )
+        }
+    }
+
+    if (showLocketSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showLocketSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = c.surfaceGlassStrong,
+        ) {
+            LocketSheetContent(
+                userPrefs = userPrefs,
+                onSetEnabled = onSetLocketEnabled,
+                onSetMode = onSetLocketMode,
+                onToggleBlockedPackage = onToggleLocketPackage,
+                onClose = { showLocketSheet = false },
             )
         }
     }
