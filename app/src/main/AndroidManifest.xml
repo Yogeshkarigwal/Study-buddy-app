@@ -4,6 +4,11 @@
     <!-- Network permission for optional Todoist two-way sync and official YouTube embeds -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Phase 3 Voice Tutor & Multimodal Camera Help -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <!-- Offline-friendly permissions for timer, reminders, and background music -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

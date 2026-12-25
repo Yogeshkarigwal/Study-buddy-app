@@ -14,8 +14,8 @@ android {
         applicationId = "com.strawbie.study"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.5.0-cloud-sync"
+        versionCode = 5
+        versionName = "0.6.0-phase3-ai"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

@@ -5,9 +5,10 @@ Direct downloadable APKs tested for **Samsung Galaxy M34 (One UI 8.5 / Android 1
 > **Seamless In-Place Updates:** Every APK keeps the exact same package ID (`com.strawbie.study`), committed signing certificate (`app/debug.keystore`, SHA-256 `6D:7E:A8:6E:...`), and strictly incremented `versionCode`. Installing a newer APK shows **Update** and keeps all your data via safe Room migrations.
 
 ## Latest Version
-- **`focus-lab-v0.5.0-cloud-sync.apk`** (`versionCode = 4`) — Connected to live **Google Cloud Starter Tier** project **`brilliant-deployment-v3zd3`** (`asia-south1`): Firebase Auth + named **Firestore Enterprise** database (`focus-lab-db`) with owner-only security rules (`4/5` audited), automatic cloud sync + offline fallback, and Google Sheets CSV export.
+- **`focus-lab-v0.6.0-phase3-ai.apk`** (`versionCode = 5`) — **Phase 3 AI Companion Complete:** Gemini 2.5 Flash multimodal chat (`+` Camera, Photo Gallery, PDF/Document), voice dictation + TTS replies with instant Stop/barge-in, live tool-calling (timer, radio, tasks, scenes, memory), offline command fallback, and **"What AI Remembers"** manager with safe Room `MIGRATION_2_3`.
 
 ## Previous Versions
+- `focus-lab-v0.5.0-cloud-sync.apk` (`versionCode = 4`) — Firebase Auth & Firestore Enterprise (`focus-lab-db`) cloud sync.
 - `focus-lab-v0.4.0.apk` (`versionCode = 3`) — Dynamic themes, animations, local music, YouTube queue, Zen/landscape, Todoist sync, email auth.
 - `strawbie-v0.3.0-custom-lab.apk` (`versionCode = 2`) — 6 custom hardware studio scenes & microchip logo.
 - `strawbie-v0.2.0-phase1-2.apk` (`versionCode = 1`) — Initial Phase 1 & Phase 2 release.

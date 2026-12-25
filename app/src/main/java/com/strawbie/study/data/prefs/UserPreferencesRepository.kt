@@ -48,6 +48,11 @@ data class UserPrefs(
     val firebaseIdToken: String = "",
     val firebaseRefreshToken: String = "",
     val cloudLastSyncAt: Long = 0L,
+    // Phase 3 AI Companion & Memory
+    val geminiApiKey: String = "",
+    val aiMemoryEnabled: Boolean = true,
+    val aiCheckInsEnabled: Boolean = false,
+    val aiVoiceAutoSpeak: Boolean = true,
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -84,6 +89,10 @@ class UserPreferencesRepository(private val context: Context) {
         val FIREBASE_ID_TOKEN = stringPreferencesKey("firebase_id_token")
         val FIREBASE_REFRESH_TOKEN = stringPreferencesKey("firebase_refresh_token")
         val CLOUD_LAST_SYNC = longPreferencesKey("cloud_last_sync_at")
+        val GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
+        val AI_MEMORY_ENABLED = booleanPreferencesKey("ai_memory_enabled")
+        val AI_CHECKINS_ENABLED = booleanPreferencesKey("ai_checkins_enabled")
+        val AI_VOICE_AUTO_SPEAK = booleanPreferencesKey("ai_voice_auto_speak")
     }
 
     val prefsFlow: Flow<UserPrefs> = context.dataStore.data.map { p ->
@@ -119,6 +128,10 @@ class UserPreferencesRepository(private val context: Context) {
             firebaseIdToken = p[Keys.FIREBASE_ID_TOKEN] ?: "",
             firebaseRefreshToken = p[Keys.FIREBASE_REFRESH_TOKEN] ?: "",
             cloudLastSyncAt = p[Keys.CLOUD_LAST_SYNC] ?: 0L,
+            geminiApiKey = p[Keys.GEMINI_API_KEY] ?: "",
+            aiMemoryEnabled = p[Keys.AI_MEMORY_ENABLED] ?: true,
+            aiCheckInsEnabled = p[Keys.AI_CHECKINS_ENABLED] ?: false,
+            aiVoiceAutoSpeak = p[Keys.AI_VOICE_AUTO_SPEAK] ?: true,
         )
     }
 
@@ -152,6 +165,22 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setCloudLastSyncAt(epochMillis: Long) {
         context.dataStore.edit { p -> p[Keys.CLOUD_LAST_SYNC] = epochMillis }
+    }
+
+    suspend fun setGeminiApiKey(key: String) {
+        context.dataStore.edit { p -> p[Keys.GEMINI_API_KEY] = key.trim() }
+    }
+
+    suspend fun setAiMemoryEnabled(enabled: Boolean) {
+        context.dataStore.edit { p -> p[Keys.AI_MEMORY_ENABLED] = enabled }
+    }
+
+    suspend fun setAiCheckInsEnabled(enabled: Boolean) {
+        context.dataStore.edit { p -> p[Keys.AI_CHECKINS_ENABLED] = enabled }
+    }
+
+    suspend fun setAiVoiceAutoSpeak(enabled: Boolean) {
+        context.dataStore.edit { p -> p[Keys.AI_VOICE_AUTO_SPEAK] = enabled }
     }
 
     suspend fun signOutToLogin() {

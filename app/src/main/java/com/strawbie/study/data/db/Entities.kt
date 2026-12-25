@@ -122,3 +122,26 @@ data class MilestoneBadgeEntity(
     val unlockedAt: Long? = null,
     val celebrated: Boolean = false,
 )
+
+@Entity(tableName = "memory_notes")
+data class MemoryNoteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val content: String,
+    val category: String = "Study",
+    val ownerEmail: String = "guest",
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
+@Entity(tableName = "chat_messages")
+data class ChatMessageEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** "USER" or "ASSISTANT" */
+    val role: String,
+    val text: String,
+    /** Optional attachment metadata label (e.g., "Photo attached" or "circuit.pdf") */
+    val attachmentLabel: String? = null,
+    /** Optional tool action badge (e.g., "Started 25m timer") */
+    val toolActionLabel: String? = null,
+    val ownerEmail: String = "guest",
+    val createdAt: Long = System.currentTimeMillis(),
+)

@@ -106,6 +106,10 @@ private fun FocusLabRootApp(viewModel: MainViewModel) {
     val milestoneDialog by viewModel.milestoneDialog.collectAsState()
     val syncInProgress by viewModel.syncInProgress.collectAsState()
     val cloudSyncInProgress by viewModel.cloudSyncInProgress.collectAsState()
+    val memories by viewModel.memories.collectAsState()
+    val chatMessages by viewModel.chatMessages.collectAsState()
+    val aiThinking by viewModel.aiThinking.collectAsState()
+    val aiSpeaking by viewModel.aiSpeaking.collectAsState()
     val authError by viewModel.authError.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -227,6 +231,13 @@ private fun FocusLabRootApp(viewModel: MainViewModel) {
                                     onNextScene = viewModel::cycleNextScene,
                                     onToggleAutoScene = viewModel::setAutoSceneByMode,
                                     onEnterMinimalMode = { viewModel.setMinimalMode(true) },
+                                    chatMessages = chatMessages,
+                                    aiThinking = aiThinking,
+                                    aiSpeaking = aiSpeaking,
+                                    memoryCount = memories.size,
+                                    onSendTutorMessage = viewModel::sendTutorMessage,
+                                    onStopTutorVoice = viewModel::stopTutorVoice,
+                                    onClearTutorChat = viewModel::clearChatHistory,
                                 )
                                 AppTab.REWARDS -> RewardsScreen(
                                     userPrefs = prefs,
@@ -257,6 +268,14 @@ private fun FocusLabRootApp(viewModel: MainViewModel) {
                                     onSyncCloudNow = { viewModel.syncCloudNow(silent = false) },
                                     onExportCsv = viewModel::exportSpreadsheetCsv,
                                     onSignOut = viewModel::signOut,
+                                    memories = memories,
+                                    onSaveGeminiKey = viewModel::saveGeminiApiKey,
+                                    onToggleAiMemory = viewModel::setAiMemoryEnabled,
+                                    onToggleAiCheckIns = viewModel::setAiCheckInsEnabled,
+                                    onToggleAiVoiceAutoSpeak = viewModel::setAiVoiceAutoSpeak,
+                                    onAddManualMemory = viewModel::addManualMemory,
+                                    onDeleteMemory = viewModel::deleteMemory,
+                                    onClearAllMemories = viewModel::clearAllMemories,
                                 )
                             }
                         }

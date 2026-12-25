@@ -81,12 +81,22 @@ fun SettingsScreen(
     onSyncCloudNow: () -> Unit,
     onExportCsv: (Context) -> Unit,
     onSignOut: () -> Unit,
+    memories: List<com.strawbie.study.data.db.MemoryNoteEntity>,
+    onSaveGeminiKey: (String) -> Unit,
+    onToggleAiMemory: (Boolean) -> Unit,
+    onToggleAiCheckIns: (Boolean) -> Unit,
+    onToggleAiVoiceAutoSpeak: (Boolean) -> Unit,
+    onAddManualMemory: (String) -> Unit,
+    onDeleteMemory: (com.strawbie.study.data.db.MemoryNoteEntity) -> Unit,
+    onClearAllMemories: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalStrawbieColors.current
     val context = LocalContext.current
     var nameDraft by remember(userPrefs.displayName) { mutableStateOf(userPrefs.displayName) }
     var todoistDraft by remember(userPrefs.todoistApiToken) { mutableStateOf(userPrefs.todoistApiToken) }
+    var geminiDraft by remember(userPrefs.geminiApiKey) { mutableStateOf(userPrefs.geminiApiKey) }
+    var memoryDraft by remember { mutableStateOf("") }
 
     var notifGranted by remember {
         mutableStateOf(
@@ -195,6 +205,89 @@ fun SettingsScreen(
                 Spacer(Modifier.height(4.dp))
                 val ts = SimpleDateFormat("h:mm a, MMM d", Locale.getDefault()).format(Date(userPrefs.cloudLastSyncAt))
                 Text("Last cloud sync: $ts", fontSize = 11.sp, color = c.secondary)
+            }
+        }
+
+        // Phase 3: AI Tutor (Gemini) & What AI Remembers
+        GlassCard(shape = RoundedCornerShape(24.dp), contentPadding = PaddingValues(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Text("AI Tutor (Gemini) & Memory", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+            Text(
+                "Paste your free Gemini API key (Google AI Studio) for full Q&A, camera/PDF homework help, and smart tool-calling. Stored locally on your phone only.",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.textSecondary,
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = geminiDraft,
+                onValueChange = { geminiDraft = it },
+                label = { Text("Gemini API Key (optional)") },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = { onSaveGeminiKey(geminiDraft) },
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = Color.White),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (userPrefs.geminiApiKey.isNotBlank()) "Update Gemini Key" else "Save Gemini Key")
+            }
+
+            Spacer(Modifier.height(8.dp))
+            ToggleRow("Remember notes across chats", userPrefs.aiMemoryEnabled, onToggleAiMemory)
+            ToggleRow("Speak tutor replies aloud (with Stop/barge-in)", userPrefs.aiVoiceAutoSpeak, onToggleAiVoiceAutoSpeak)
+            ToggleRow("Proactive check-ins (18+ optional)", userPrefs.aiCheckInsEnabled, onToggleAiCheckIns)
+
+            Spacer(Modifier.height(10.dp))
+            Text("What AI Remembers (${memories.size})", style = MaterialTheme.typography.titleSmall, color = c.textPrimary)
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = memoryDraft,
+                    onValueChange = { if (it.length <= 200) memoryDraft = it },
+                    label = { Text("Add a study note...") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = {
+                        if (memoryDraft.isNotBlank()) {
+                            onAddManualMemory(memoryDraft)
+                            memoryDraft = ""
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = Color.White),
+                ) { Text("Add") }
+            }
+            if (memories.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                memories.take(12).forEach { note ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(note.content, style = MaterialTheme.typography.bodySmall, color = c.textPrimary)
+                            Text(note.category, fontSize = 10.sp, color = c.textSecondary)
+                        }
+                        androidx.compose.material3.TextButton(onClick = { onDeleteMemory(note) }) {
+                            Text("Delete", color = c.accent, fontSize = 11.sp)
+                        }
+                    }
+                }
+                OutlinedButton(
+                    onClick = onClearAllMemories,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Clear All Memory Notes", color = c.textSecondary, fontSize = 12.sp)
+                }
             }
         }
 

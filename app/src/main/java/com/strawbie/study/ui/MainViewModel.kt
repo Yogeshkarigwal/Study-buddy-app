@@ -126,6 +126,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _cloudSyncInProgress = MutableStateFlow(false)
     val cloudSyncInProgress: StateFlow<Boolean> = _cloudSyncInProgress.asStateFlow()
 
+    private val voiceHelper = com.strawbie.study.service.VoiceAssistantHelper(application)
+    val aiSpeaking: StateFlow<Boolean> = voiceHelper.isSpeaking
+
+    private val _aiThinking = MutableStateFlow(false)
+    val aiThinking: StateFlow<Boolean> = _aiThinking.asStateFlow()
+
+    val memories: StateFlow<List<com.strawbie.study.data.db.MemoryNoteEntity>> = userPrefs
+        .flatMapLatest { repo.observeMemories(it.activeUserEmail) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val chatMessages: StateFlow<List<com.strawbie.study.data.db.ChatMessageEntity>> = userPrefs
+        .flatMapLatest { repo.observeChatMessages(it.activeUserEmail) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val _authError = MutableStateFlow<String?>(null)
     val authError: StateFlow<String?> = _authError.asStateFlow()
 
@@ -551,5 +565,179 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (shown != null && shown.unlockedAt != null && !shown.celebrated) {
             viewModelScope.launch { repo.markMilestoneCelebrated(shown.milestoneDays) }
         }
+    }
+
+    // ---------------- Phase 3 AI Tutor, Vision, Voice & Memory ----------------
+
+    fun saveGeminiApiKey(key: String) {
+        viewModelScope.launch {
+            repo.prefs.setGeminiApiKey(key)
+            _toastEvents.emit(ToastEvent(if (key.isNotBlank()) "Gemini API key saved locally" else "Switched to offline command mode"))
+        }
+    }
+
+    fun setAiMemoryEnabled(enabled: Boolean) {
+        viewModelScope.launch { repo.prefs.setAiMemoryEnabled(enabled) }
+    }
+
+    fun setAiCheckInsEnabled(enabled: Boolean) {
+        viewModelScope.launch { repo.prefs.setAiCheckInsEnabled(enabled) }
+    }
+
+    fun setAiVoiceAutoSpeak(enabled: Boolean) {
+        viewModelScope.launch { repo.prefs.setAiVoiceAutoSpeak(enabled) }
+    }
+
+    fun addManualMemory(content: String) {
+        if (content.isBlank()) return
+        viewModelScope.launch {
+            repo.addMemoryNote(content, "Note")
+            _toastEvents.emit(ToastEvent("Saved to AI memory"))
+        }
+    }
+
+    fun deleteMemory(note: com.strawbie.study.data.db.MemoryNoteEntity) {
+        viewModelScope.launch { repo.deleteMemoryNote(note) }
+    }
+
+    fun clearAllMemories() {
+        viewModelScope.launch {
+            repo.clearAllMemories()
+            _toastEvents.emit(ToastEvent("Cleared all memory notes"))
+        }
+    }
+
+    fun clearChatHistory() {
+        viewModelScope.launch { repo.clearChatHistory() }
+    }
+
+    fun stopTutorVoice() {
+        voiceHelper.stop()
+    }
+
+    fun sendTutorMessage(
+        text: String,
+        attachmentUri: Uri?,
+        attachmentLabel: String?,
+        mimeType: String?,
+    ) {
+        val cleanText = text.trim()
+        if (cleanText.isEmpty() && attachmentUri == null) return
+        voiceHelper.stop()
+
+        viewModelScope.launch {
+            repo.saveChatMessage(
+                role = "USER",
+                text = cleanText.ifEmpty { "Please help with this attachment." },
+                attachmentLabel = attachmentLabel,
+            )
+            _aiThinking.value = true
+
+            val attachment = attachmentUri?.let { uri ->
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        if (bytes != null && bytes.size <= 4_500_000) {
+                            com.strawbie.study.service.TutorAttachment(
+                                label = attachmentLabel ?: "Attachment",
+                                mimeType = mimeType ?: "image/jpeg",
+                                base64Data = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP),
+                            )
+                        } else null
+                    }.getOrNull()
+                }
+            }
+
+            val p = userPrefs.value
+            val tState = timerState.value
+            val rState = radioState.value
+            val timerSummary = "${tState.mode.name} ${tState.phase.name} ${tState.status.name} (${DayKeyHelper.formatDuration(tState.remainingSeconds)})"
+            val radioSummary = "${if (rState.isPlaying) "Playing" else "Paused"}: ${rState.title}"
+            val memList = repo.getRecentMemories(p.activeUserEmail)
+            val recentMsgs = repo.getRecentChatContext(p.activeUserEmail)
+
+            val response = com.strawbie.study.service.GeminiTutorService.askTutor(
+                apiKey = p.geminiApiKey,
+                userText = cleanText,
+                attachment = attachment,
+                userName = p.displayName,
+                language = p.language,
+                tasks = todayTasks.value,
+                timerSummary = timerSummary,
+                radioSummary = radioSummary,
+                memories = memList,
+                memoryEnabled = p.aiMemoryEnabled,
+                recentMessages = recentMsgs,
+            )
+
+            // Execute live tool actions right inside the app!
+            val executedLabels = mutableListOf<String>()
+            for (action in response.toolActions) {
+                when (action) {
+                    is com.strawbie.study.service.TutorToolAction.StartTimer -> {
+                        startFocusTimer(TimerMode.POMODORO, action.focusMinutes, action.breakMinutes)
+                        executedLabels.add("Timer ${action.focusMinutes}m started")
+                    }
+                    is com.strawbie.study.service.TutorToolAction.ControlTimer -> {
+                        when (action.action.lowercase()) {
+                            "pause" -> { pauseTimer(); executedLabels.add("Timer paused") }
+                            "resume" -> { resumeTimer(); executedLabels.add("Timer resumed") }
+                            "stop" -> { stopTimer(); executedLabels.add("Timer stopped") }
+                        }
+                    }
+                    is com.strawbie.study.service.TutorToolAction.ControlRadio -> {
+                        when (action.action.lowercase()) {
+                            "play" -> {
+                                if (!radioState.value.isPlaying) toggleRadioPlay()
+                                executedLabels.add("Audio playing")
+                            }
+                            "pause" -> {
+                                if (radioState.value.isPlaying) toggleRadioPlay()
+                                executedLabels.add("Audio paused")
+                            }
+                            "next" -> { nextSmartRadioTrack(); executedLabels.add("Skipped track") }
+                        }
+                    }
+                    is com.strawbie.study.service.TutorToolAction.AddTask -> {
+                        addTask(action.title, "◈", null)
+                        executedLabels.add("Added task")
+                    }
+                    is com.strawbie.study.service.TutorToolAction.CompleteTask -> {
+                        val match = todayTasks.value.firstOrNull {
+                            !it.isCompleted && it.title.contains(action.titleQuery, ignoreCase = true)
+                        }
+                        if (match != null) {
+                            toggleTaskCompleted(match)
+                            executedLabels.add("Checked off task")
+                        }
+                    }
+                    is com.strawbie.study.service.TutorToolAction.SwitchScene -> {
+                        selectScene(action.sceneId)
+                        executedLabels.add("Switched scene")
+                    }
+                    is com.strawbie.study.service.TutorToolAction.SaveMemory -> {
+                        if (p.aiMemoryEnabled) {
+                            repo.addMemoryNote(action.note, action.category)
+                            executedLabels.add("Memory saved")
+                        }
+                    }
+                }
+            }
+
+            _aiThinking.value = false
+            repo.saveChatMessage(
+                role = "ASSISTANT",
+                text = response.replyText,
+                toolActionLabel = executedLabels.joinToString(" · ").ifBlank { null },
+            )
+            if (p.aiVoiceAutoSpeak) {
+                voiceHelper.speak(response.replyText)
+            }
+        }
+    }
+
+    override fun onCleared() {
+        voiceHelper.shutdown()
+        super.onCleared()
     }
 }

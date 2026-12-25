@@ -6,9 +6,9 @@ A cozy, private, **100% offline-ready** AI study companion built with **Kotlin +
 
 Go to the [`version/`](version/) folder and tap the latest `.apk` file to download and install directly on your phone.
 
-- **Latest build:** `version/focus-lab-v0.5.0-cloud-sync.apk` (`versionCode = 4` — seamless in-place **Update** over v0.2.0 / v0.3.0 / v0.4.0!)
-- **Cloud Stack:** Connected to free **Google Cloud Starter Tier** project **`brilliant-deployment-v3zd3`** (`asia-south1`) — Firebase Auth + named **Firestore Enterprise** database **`focus-lab-db`** with owner-only security rules (`4/5` audited), Google Sign-In provider enabled, plus offline fallback & Google Sheets CSV export.
-- See [`version/README.md`](version/README.md) for install / update steps on Samsung One UI 8.5 / Android 16.
+- **Latest build:** `version/focus-lab-v0.6.0-phase3-ai.apk` (`versionCode = 5` — seamless in-place **Update** over v0.2.0–v0.5.0!)
+- **Phase 3 Complete:** Multimodal **Gemini 2.5 Flash AI Tutor** (Camera, Gallery, PDF), voice dictation + TTS barge-in, live **tool-calling** (timer, music, tasks, scenes, memory), offline command fallback, and **"What AI Remembers"** manager.
+- **Cloud Stack:** Connected to free **Google Cloud Starter Tier** project **`brilliant-deployment-v3zd3`** (`asia-south1`) — Firebase Auth + named **Firestore Enterprise** database **`focus-lab-db`**.
 
 ## Completed Features
 

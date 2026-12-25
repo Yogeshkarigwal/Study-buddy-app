@@ -76,6 +76,8 @@ class StrawbieRepository(
     private val shopDao = db.shopItemDao()
     private val economyDao = db.dailyEconomyDao()
     private val badgeDao = db.milestoneBadgeDao()
+    private val memoryDao = db.memoryNoteDao()
+    private val chatDao = db.chatMessageDao()
 
     val userPrefs: Flow<UserPrefs> = prefs.prefsFlow
     val allTracks: Flow<List<RadioTrackEntity>> = radioDao.observeAll()
@@ -87,6 +89,50 @@ class StrawbieRepository(
     val recentSessions: Flow<List<FocusSessionEntity>> = focusDao.observeRecentSessions()
     val totalFocusSeconds: Flow<Long> = focusDao.observeTotalSeconds()
     val totalTasksCompleted: Flow<Int> = taskDao.observeTotalCompleted()
+
+    fun observeMemories(ownerEmail: String) = memoryDao.observeForUser(ownerEmail)
+    fun observeChatMessages(ownerEmail: String) = chatDao.observeForUser(ownerEmail)
+    suspend fun getRecentMemories(ownerEmail: String) = memoryDao.getRecentForUser(ownerEmail)
+    suspend fun getRecentChatContext(ownerEmail: String) = chatDao.getRecentForContext(ownerEmail)
+
+    suspend fun addMemoryNote(content: String, category: String = "Study") {
+        val email = prefs.prefsFlow.first().activeUserEmail
+        val entity = com.strawbie.study.data.db.MemoryNoteEntity(
+            content = content.trim().take(240),
+            category = category.trim().ifBlank { "Study" }.take(30),
+            ownerEmail = email,
+        )
+        memoryDao.insert(entity)
+    }
+
+    suspend fun deleteMemoryNote(note: com.strawbie.study.data.db.MemoryNoteEntity) {
+        memoryDao.delete(note)
+    }
+
+    suspend fun clearAllMemories() {
+        memoryDao.clearAllForUser(prefs.prefsFlow.first().activeUserEmail)
+    }
+
+    suspend fun saveChatMessage(
+        role: String,
+        text: String,
+        attachmentLabel: String? = null,
+        toolActionLabel: String? = null,
+    ) {
+        val email = prefs.prefsFlow.first().activeUserEmail
+        val entity = com.strawbie.study.data.db.ChatMessageEntity(
+            role = role,
+            text = text.trim(),
+            attachmentLabel = attachmentLabel,
+            toolActionLabel = toolActionLabel,
+            ownerEmail = email,
+        )
+        chatDao.insert(entity)
+    }
+
+    suspend fun clearChatHistory() {
+        chatDao.clearForUser(prefs.prefsFlow.first().activeUserEmail)
+    }
 
     fun observeTodayTasks(dayKey: String, ownerEmail: String): Flow<List<TaskEntity>> =
         taskDao.observeTasksForUserAndDay(dayKey, ownerEmail)

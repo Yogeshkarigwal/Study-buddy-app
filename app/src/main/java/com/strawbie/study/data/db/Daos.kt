@@ -193,3 +193,36 @@ interface MilestoneBadgeDao {
     @Query("SELECT COUNT(*) FROM milestone_badges")
     suspend fun countAll(): Int
 }
+
+@Dao
+interface MemoryNoteDao {
+    @Query("SELECT * FROM memory_notes WHERE ownerEmail = :ownerEmail OR ownerEmail = 'guest' ORDER BY createdAt DESC")
+    fun observeForUser(ownerEmail: String): Flow<List<MemoryNoteEntity>>
+
+    @Query("SELECT * FROM memory_notes WHERE ownerEmail = :ownerEmail OR ownerEmail = 'guest' ORDER BY createdAt DESC LIMIT 30")
+    suspend fun getRecentForUser(ownerEmail: String): List<MemoryNoteEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(note: MemoryNoteEntity): Long
+
+    @Delete
+    suspend fun delete(note: MemoryNoteEntity)
+
+    @Query("DELETE FROM memory_notes WHERE ownerEmail = :ownerEmail OR ownerEmail = 'guest'")
+    suspend fun clearAllForUser(ownerEmail: String)
+}
+
+@Dao
+interface ChatMessageDao {
+    @Query("SELECT * FROM chat_messages WHERE ownerEmail = :ownerEmail OR ownerEmail = 'guest' ORDER BY createdAt ASC")
+    fun observeForUser(ownerEmail: String): Flow<List<ChatMessageEntity>>
+
+    @Query("SELECT * FROM chat_messages WHERE ownerEmail = :ownerEmail OR ownerEmail = 'guest' ORDER BY createdAt DESC LIMIT 16")
+    suspend fun getRecentForContext(ownerEmail: String): List<ChatMessageEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(message: ChatMessageEntity): Long
+
+    @Query("DELETE FROM chat_messages WHERE ownerEmail = :ownerEmail OR ownerEmail = 'guest'")
+    suspend fun clearForUser(ownerEmail: String)
+}

@@ -154,6 +154,13 @@ fun RoomHubScreen(
     onNextScene: () -> Unit,
     onToggleAutoScene: (Boolean) -> Unit,
     onEnterMinimalMode: () -> Unit,
+    chatMessages: List<com.strawbie.study.data.db.ChatMessageEntity>,
+    aiThinking: Boolean,
+    aiSpeaking: Boolean,
+    memoryCount: Int,
+    onSendTutorMessage: (String, Uri?, String?, String?) -> Unit,
+    onStopTutorVoice: () -> Unit,
+    onClearTutorChat: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalStrawbieColors.current
@@ -163,6 +170,7 @@ fun RoomHubScreen(
     var showCustomTimerDialog by remember { mutableStateOf(false) }
     var showSceneSheet by remember { mutableStateOf(false) }
     var showLibrarySheet by remember { mutableStateOf(false) }
+    var showAiTutorSheet by remember { mutableStateOf(false) }
     var playingYouTubeItem by remember { mutableStateOf<YouTubeQueueItemEntity?>(null) }
 
     val audioPickerLauncher = rememberLauncherForActivityResult(
@@ -282,6 +290,11 @@ fun RoomHubScreen(
                     leadingEmoji = "🎵",
                     text = "Library & YT",
                     onClick = { showLibrarySheet = true },
+                )
+                GlassPill(
+                    leadingEmoji = "✨",
+                    text = "AI Tutor",
+                    onClick = { showAiTutorSheet = true },
                 )
                 if (userPrefs.todoistApiToken.isNotBlank()) {
                     GlassPill(
@@ -523,6 +536,33 @@ fun RoomHubScreen(
                     playingYouTubeItem = it
                 },
                 onDeleteYouTube = onDeleteYouTubeItem,
+            )
+        }
+    }
+
+    if (showAiTutorSheet) {
+        ModalBottomSheet(
+            onDismissRequest = {
+                onStopTutorVoice()
+                showAiTutorSheet = false
+            },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = c.surfaceGlassStrong,
+        ) {
+            AiTutorSheetContent(
+                messages = chatMessages,
+                isThinking = aiThinking,
+                isSpeaking = aiSpeaking,
+                hasGeminiKey = userPrefs.geminiApiKey.isNotBlank(),
+                memoryEnabled = userPrefs.aiMemoryEnabled,
+                memoryCount = memoryCount,
+                onSendMessage = onSendTutorMessage,
+                onStopSpeaking = onStopTutorVoice,
+                onClearChat = onClearTutorChat,
+                onClose = {
+                    onStopTutorVoice()
+                    showAiTutorSheet = false
+                },
             )
         }
     }
