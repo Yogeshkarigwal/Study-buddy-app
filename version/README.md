@@ -5,9 +5,10 @@ Direct downloadable APKs tested for **Samsung Galaxy M34 (One UI 8.5 / Android 1
 > **Seamless In-Place Updates:** Every APK keeps the exact same package ID (`com.strawbie.study`), committed signing certificate (`app/debug.keystore`, SHA-256 `6D:7E:A8:6E:...`), and strictly incremented `versionCode`. Installing a newer APK shows **Update** and keeps all your data via safe Room migrations.
 
 ## Latest Version
-- **`focus-lab-v0.4.0.apk`** (`versionCode = 3`) — Dynamic per-scene themes (no strawberries!), living animated studio poses (thinking with pen, switching laptop tabs, coffee steam, STM32 LED blinks), Local Music Library, YouTube link/playlist queue, Minimal Zen Mode, full auto-rotate Landscape Mode, Todoist two-way sync, Email Sign-Up/Sign-In accounts, and CSV Spreadsheet export.
+- **`focus-lab-v0.5.0-cloud-sync.apk`** (`versionCode = 4`) — Connected to live **Google Cloud Starter Tier** project **`brilliant-deployment-v3zd3`** (`asia-south1`): Firebase Auth + named **Firestore Enterprise** database (`focus-lab-db`) with owner-only security rules (`4/5` audited), automatic cloud sync + offline fallback, and Google Sheets CSV export.
 
 ## Previous Versions
+- `focus-lab-v0.4.0.apk` (`versionCode = 3`) — Dynamic themes, animations, local music, YouTube queue, Zen/landscape, Todoist sync, email auth.
 - `strawbie-v0.3.0-custom-lab.apk` (`versionCode = 2`) — 6 custom hardware studio scenes & microchip logo.
 - `strawbie-v0.2.0-phase1-2.apk` (`versionCode = 1`) — Initial Phase 1 & Phase 2 release.
 

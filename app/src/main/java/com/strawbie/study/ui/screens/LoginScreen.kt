@@ -221,7 +221,7 @@ fun LoginScreen(
                         border = BorderStroke(1.dp, c.borderGlass),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Continue with Google (Cloud Setup)", color = c.textPrimary, fontSize = 13.sp)
+                        Text("Firebase Cloud Status", color = c.textPrimary, fontSize = 13.sp)
                     }
 
                     if (showGoogleNote) {
@@ -232,7 +232,7 @@ fun LoginScreen(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                text = "Live Google OAuth & Google Sheets cloud sync need a connected Google Cloud / Firebase project. For now, use your Email account above + CSV Spreadsheet Export in Profile → Account & Export!",
+                                text = "Connected to Firebase project brilliant-deployment-v3zd3 (DB: focus-lab-db, asia-south1). Sign Up / Sign In with Email above syncs your tasks, sessions & profile to Firestore with owner-only security rules. You can also export a CSV Spreadsheet for Google Sheets anytime.",
                                 fontSize = 11.sp,
                                 color = c.textPrimary,
                                 modifier = Modifier.padding(10.dp),

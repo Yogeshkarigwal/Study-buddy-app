@@ -105,6 +105,7 @@ private fun FocusLabRootApp(viewModel: MainViewModel) {
     val celebrationId by viewModel.celebrationTrigger.collectAsState()
     val milestoneDialog by viewModel.milestoneDialog.collectAsState()
     val syncInProgress by viewModel.syncInProgress.collectAsState()
+    val cloudSyncInProgress by viewModel.cloudSyncInProgress.collectAsState()
     val authError by viewModel.authError.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -244,6 +245,7 @@ private fun FocusLabRootApp(viewModel: MainViewModel) {
                                     totalFocusSeconds = totalFocusSec,
                                     totalTasksCompleted = totalTasksDone,
                                     syncInProgress = syncInProgress,
+                                    cloudSyncInProgress = cloudSyncInProgress,
                                     onUpdateName = viewModel::updateDisplayName,
                                     onUpdateAlerts = viewModel::updateAlertPrefs,
                                     onResetSmartShuffle = viewModel::resetSmartShuffle,
@@ -252,6 +254,7 @@ private fun FocusLabRootApp(viewModel: MainViewModel) {
                                     onToggleLiveAnimation = viewModel::setLiveAnimationEnabled,
                                     onSaveTodoistToken = viewModel::saveTodoistToken,
                                     onSyncTodoist = { viewModel.syncTodoist(silent = false) },
+                                    onSyncCloudNow = { viewModel.syncCloudNow(silent = false) },
                                     onExportCsv = viewModel::exportSpreadsheetCsv,
                                     onSignOut = viewModel::signOut,
                                 )

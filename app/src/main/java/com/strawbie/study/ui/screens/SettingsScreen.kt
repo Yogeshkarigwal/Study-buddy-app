@@ -69,6 +69,7 @@ fun SettingsScreen(
     totalFocusSeconds: Long,
     totalTasksCompleted: Int,
     syncInProgress: Boolean,
+    cloudSyncInProgress: Boolean,
     onUpdateName: (String) -> Unit,
     onUpdateAlerts: (timer: Boolean, breakAlert: Boolean, vibrate: Boolean, reminders: Boolean) -> Unit,
     onResetSmartShuffle: () -> Unit,
@@ -77,6 +78,7 @@ fun SettingsScreen(
     onToggleLiveAnimation: (Boolean) -> Unit,
     onSaveTodoistToken: (String) -> Unit,
     onSyncTodoist: () -> Unit,
+    onSyncCloudNow: () -> Unit,
     onExportCsv: (Context) -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
@@ -162,6 +164,37 @@ fun SettingsScreen(
                 ) {
                     Text("Switch Account", color = c.accent, fontSize = 12.sp)
                 }
+            }
+        }
+
+        // Google Cloud / Firebase Firestore Sync Card
+        GlassCard(shape = RoundedCornerShape(24.dp), contentPadding = PaddingValues(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Text("Firebase Cloud Sync", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+            Text(
+                "Project: brilliant-deployment-v3zd3 · DB: focus-lab-db (asia-south1)\nOwner-only security rules active (score 4/5).",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.textSecondary,
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = onSyncCloudNow,
+                enabled = !cloudSyncInProgress,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = Color.White),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    when {
+                        cloudSyncInProgress -> "Syncing to Firestore..."
+                        userPrefs.firebaseUid.isNotBlank() -> "Sync Cloud Now"
+                        else -> "Sign in with Email to Enable Cloud Sync"
+                    }
+                )
+            }
+            if (userPrefs.cloudLastSyncAt > 0L) {
+                Spacer(Modifier.height(4.dp))
+                val ts = SimpleDateFormat("h:mm a, MMM d", Locale.getDefault()).format(Date(userPrefs.cloudLastSyncAt))
+                Text("Last cloud sync: $ts", fontSize = 11.sp, color = c.secondary)
             }
         }
 

@@ -6,8 +6,8 @@ A cozy, private, **100% offline-ready** AI study companion built with **Kotlin +
 
 Go to the [`version/`](version/) folder and tap the latest `.apk` file to download and install directly on your phone.
 
-- **Latest build:** `version/focus-lab-v0.4.0.apk` (`versionCode = 3` — seamless in-place **Update** over v0.2.0 & v0.3.0!)
-- **Highlights:** Dynamic background-matched themes (no strawberries!), living animated studio poses (pen twirl, laptop tab switch, steam, STM32 LEDs), Local Music Library, YouTube link/playlist queue, Minimal Zen Mode, auto-rotate two-pane Landscape Mode, Todoist two-way sync, Email Sign-Up/Sign-In accounts, and CSV Spreadsheet export.
+- **Latest build:** `version/focus-lab-v0.5.0-cloud-sync.apk` (`versionCode = 4` — seamless in-place **Update** over v0.2.0 / v0.3.0 / v0.4.0!)
+- **Cloud Stack:** Connected to free **Google Cloud Starter Tier** project **`brilliant-deployment-v3zd3`** (`asia-south1`) — Firebase Auth + named **Firestore Enterprise** database **`focus-lab-db`** with owner-only security rules (`4/5` audited), Google Sign-In provider enabled, plus offline fallback & Google Sheets CSV export.
 - See [`version/README.md`](version/README.md) for install / update steps on Samsung One UI 8.5 / Android 16.
 
 ## Completed Features

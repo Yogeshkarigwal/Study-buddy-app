@@ -1,0 +1,102 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection /users/{userId} -> fields: uid (string, immutable, <=128), displayName (string, <=80),
+//   email (string optional, <=254), selectedSceneId (string optional, <=40),
+//   sparksBalance (int optional, >=0), bestStreak (int optional, >=0), updatedAt (string, <=40)
+// - Subcollection /users/{userId}/tasks/{taskId} -> fields: uid (string, immutable, <=128),
+//   localId (int optional), title (string, <=200), emoji (string optional, <=16),
+//   isCompleted (bool), dayKey (string, <=20), todoistId (string optional, <=64), updatedAt (string, <=40)
+// - Subcollection /users/{userId}/sessions/{sessionId} -> fields: uid (string, immutable, <=128),
+//   mode (string, POMODORO|OPEN), targetMinutes (int, 0..600), completedSeconds (int, 0..86400),
+//   dayKey (string, <=20), endedAt (string, <=40)
+//
+// Access Matrix:
+// - /users/{userId}: get/list/create/update/delete strictly owner (request.auth.uid == userId)
+// - /users/{userId}/tasks/{taskId}: get/list/create/update/delete strictly owner
+// - /users/{userId}/sessions/{sessionId}: get/list/create/delete strictly owner; update denied (immutable logs)
+// - All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() <= 254
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'selectedSceneId', 'sparksBalance', 'bestStreak', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() <= 80
+        && data.updatedAt is string && data.updatedAt.size() <= 40
+        && (!('email' in data) || isValidEmail(data.email))
+        && (!('selectedSceneId' in data) || (data.selectedSceneId is string && data.selectedSceneId.size() <= 40))
+        && (!('sparksBalance' in data) || (data.sparksBalance is int && data.sparksBalance >= 0 && data.sparksBalance <= 1000000))
+        && (!('bestStreak' in data) || (data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 100000));
+    }
+
+    function isValidTask(data, userId) {
+      return data.keys().hasAll(['uid', 'title', 'isCompleted', 'dayKey', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'localId', 'title', 'emoji', 'isCompleted', 'dayKey', 'todoistId', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.isCompleted is bool
+        && data.dayKey is string && data.dayKey.size() <= 20
+        && data.updatedAt is string && data.updatedAt.size() <= 40
+        && (!('localId' in data) || (data.localId is int && data.localId >= 0))
+        && (!('emoji' in data) || (data.emoji is string && data.emoji.size() <= 16))
+        && (!('todoistId' in data) || (data.todoistId is string && data.todoistId.size() <= 64));
+    }
+
+    function isValidSession(data, userId) {
+      return data.keys().hasAll(['uid', 'mode', 'targetMinutes', 'completedSeconds', 'dayKey', 'endedAt'])
+        && data.keys().hasOnly(['uid', 'mode', 'targetMinutes', 'completedSeconds', 'dayKey', 'endedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.mode is string && (data.mode == 'POMODORO' || data.mode == 'OPEN')
+        && data.targetMinutes is int && data.targetMinutes >= 0 && data.targetMinutes <= 600
+        && data.completedSeconds is int && data.completedSeconds >= 0 && data.completedSeconds <= 86400
+        && data.dayKey is string && data.dayKey.size() <= 20
+        && data.endedAt is string && data.endedAt.size() <= 40;
+    }
+
+    match /users/{userId} {
+      allow get, list, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && isValidUserProfile(request.resource.data, userId)
+        && areImmutableFieldsUnchanged(['uid']);
+
+      match /tasks/{taskId} {
+        allow get, list, delete: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidTask(request.resource.data, userId);
+        allow update: if isOwner(userId)
+          && isValidTask(request.resource.data, userId)
+          && areImmutableFieldsUnchanged(['uid']);
+      }
+
+      match /sessions/{sessionId} {
+        allow get, list, delete: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidSession(request.resource.data, userId);
+        allow update: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

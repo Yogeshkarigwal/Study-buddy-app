@@ -43,6 +43,11 @@ data class UserPrefs(
     val activeUserProvider: String = "GUEST",
     val todoistApiToken: String = "",
     val todoistLastSyncAt: Long = 0L,
+    // Firebase Cloud Sync
+    val firebaseUid: String = "",
+    val firebaseIdToken: String = "",
+    val firebaseRefreshToken: String = "",
+    val cloudLastSyncAt: Long = 0L,
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -75,6 +80,10 @@ class UserPreferencesRepository(private val context: Context) {
         val ACTIVE_USER_PROVIDER = stringPreferencesKey("active_user_provider")
         val TODOIST_API_TOKEN = stringPreferencesKey("todoist_api_token")
         val TODOIST_LAST_SYNC = longPreferencesKey("todoist_last_sync_at")
+        val FIREBASE_UID = stringPreferencesKey("firebase_uid")
+        val FIREBASE_ID_TOKEN = stringPreferencesKey("firebase_id_token")
+        val FIREBASE_REFRESH_TOKEN = stringPreferencesKey("firebase_refresh_token")
+        val CLOUD_LAST_SYNC = longPreferencesKey("cloud_last_sync_at")
     }
 
     val prefsFlow: Flow<UserPrefs> = context.dataStore.data.map { p ->
@@ -106,6 +115,10 @@ class UserPreferencesRepository(private val context: Context) {
             activeUserProvider = p[Keys.ACTIVE_USER_PROVIDER] ?: "GUEST",
             todoistApiToken = p[Keys.TODOIST_API_TOKEN] ?: "",
             todoistLastSyncAt = p[Keys.TODOIST_LAST_SYNC] ?: 0L,
+            firebaseUid = p[Keys.FIREBASE_UID] ?: "",
+            firebaseIdToken = p[Keys.FIREBASE_ID_TOKEN] ?: "",
+            firebaseRefreshToken = p[Keys.FIREBASE_REFRESH_TOKEN] ?: "",
+            cloudLastSyncAt = p[Keys.CLOUD_LAST_SYNC] ?: 0L,
         )
     }
 
@@ -129,10 +142,25 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun setFirebaseSession(uid: String, idToken: String, refreshToken: String) {
+        context.dataStore.edit { p ->
+            p[Keys.FIREBASE_UID] = uid
+            p[Keys.FIREBASE_ID_TOKEN] = idToken
+            p[Keys.FIREBASE_REFRESH_TOKEN] = refreshToken
+        }
+    }
+
+    suspend fun setCloudLastSyncAt(epochMillis: Long) {
+        context.dataStore.edit { p -> p[Keys.CLOUD_LAST_SYNC] = epochMillis }
+    }
+
     suspend fun signOutToLogin() {
         context.dataStore.edit { p ->
             p[Keys.ACTIVE_USER_EMAIL] = "guest"
             p[Keys.ACTIVE_USER_PROVIDER] = "GUEST"
+            p[Keys.FIREBASE_UID] = ""
+            p[Keys.FIREBASE_ID_TOKEN] = ""
+            p[Keys.FIREBASE_REFRESH_TOKEN] = ""
             p[Keys.ONBOARDING_DONE] = false
         }
     }

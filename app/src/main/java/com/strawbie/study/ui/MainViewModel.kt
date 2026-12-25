@@ -123,16 +123,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _syncInProgress = MutableStateFlow(false)
     val syncInProgress: StateFlow<Boolean> = _syncInProgress.asStateFlow()
 
+    private val _cloudSyncInProgress = MutableStateFlow(false)
+    val cloudSyncInProgress: StateFlow<Boolean> = _cloudSyncInProgress.asStateFlow()
+
     private val _authError = MutableStateFlow<String?>(null)
     val authError: StateFlow<String?> = _authError.asStateFlow()
 
     init {
         viewModelScope.launch {
             repo.ensureSeeded()
-            // Silently attempt Todoist pull if user previously connected a token.
             delay(800L)
             if (userPrefs.value.todoistApiToken.isNotBlank()) {
                 syncTodoist(silent = true)
+            }
+            if (userPrefs.value.firebaseUid.isNotBlank()) {
+                syncCloudNow(silent = true)
             }
         }
         viewModelScope.launch {
@@ -191,7 +196,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             when (val res = repo.registerEmailAccount(name, email, password)) {
                 is AuthResult.Success -> {
                     _authError.value = null
-                    _toastEvents.emit(ToastEvent("Welcome, ${res.account.displayName}!"))
+                    val cloudNote = if (res.account.provider == "FIREBASE") " (cloud connected)" else " (offline mode)"
+                    _toastEvents.emit(ToastEvent("Welcome, ${res.account.displayName}$cloudNote"))
                 }
                 is AuthResult.Error -> _authError.value = res.message
             }
@@ -203,9 +209,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             when (val res = repo.signInEmailAccount(email, password)) {
                 is AuthResult.Success -> {
                     _authError.value = null
-                    _toastEvents.emit(ToastEvent("Signed in as ${res.account.displayName}"))
+                    val cloudNote = if (res.account.provider == "FIREBASE") " (cloud synced)" else " (offline)"
+                    _toastEvents.emit(ToastEvent("Signed in as ${res.account.displayName}$cloudNote"))
                 }
                 is AuthResult.Error -> _authError.value = res.message
+            }
+        }
+    }
+
+    fun syncCloudNow(silent: Boolean = false) {
+        if (_cloudSyncInProgress.value) return
+        viewModelScope.launch {
+            _cloudSyncInProgress.value = true
+            val res = repo.syncWithFirestoreCloud()
+            _cloudSyncInProgress.value = false
+            if (!silent || !res.success) {
+                val msg = if (res.errorInfoJson != null) "${res.message}" else res.message
+                _toastEvents.emit(ToastEvent(msg))
             }
         }
     }

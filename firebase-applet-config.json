@@ -1,0 +1,11 @@
+{
+  "apiKey": "AIzaSyDA1hCIPAC1nYdQyqxxdkfZN65t5qy5Hic",
+  "appId": "1:869529447045:web:d8aa7870a0a033274157ec",
+  "authDomain": "brilliant-deployment-v3zd3.firebaseapp.com",
+  "messagingSenderId": "869529447045",
+  "projectId": "brilliant-deployment-v3zd3",
+  "projectNumber": "869529447045",
+  "storageBucket": "brilliant-deployment-v3zd3.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "focus-lab-db"
+}

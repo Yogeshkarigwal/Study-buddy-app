@@ -1,0 +1,63 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private owner-only profile and preferences synced across devices",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 254 },
+        "selectedSceneId": { "type": "string", "maxLength": 40 },
+        "sparksBalance": { "type": "integer" },
+        "bestStreak": { "type": "integer" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "displayName", "updatedAt"]
+    },
+    "TaskDoc": {
+      "title": "Task",
+      "description": "Owner-only study task synced with Focus Lab and optionally Todoist",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "localId": { "type": "integer" },
+        "title": { "type": "string", "maxLength": 200 },
+        "emoji": { "type": "string", "maxLength": 16 },
+        "isCompleted": { "type": "boolean" },
+        "dayKey": { "type": "string", "maxLength": 20 },
+        "todoistId": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "title", "isCompleted", "dayKey", "updatedAt"]
+    },
+    "FocusSessionDoc": {
+      "title": "Focus Session",
+      "description": "Owner-only recorded focus session log",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "mode": { "type": "string", "maxLength": 20 },
+        "targetMinutes": { "type": "integer" },
+        "completedSeconds": { "type": "integer" },
+        "dayKey": { "type": "string", "maxLength": 20 },
+        "endedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "mode", "targetMinutes", "completedSeconds", "dayKey", "endedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Owner-only Focus Lab user profile"
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": "TaskDoc",
+      "description": "Owner-only synced study tasks"
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": "FocusSessionDoc",
+      "description": "Owner-only focus session logs"
+    }
+  }
+}

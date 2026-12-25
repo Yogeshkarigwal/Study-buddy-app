@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "869529447045",
+    "project_id": "brilliant-deployment-v3zd3",
+    "storage_bucket": "brilliant-deployment-v3zd3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:869529447045:android:626be77f125f066d4157ec",
+        "android_client_info": {
+          "package_name": "com.strawbie.study"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "869529447045-gohf5h7pbhn6951iboku4qg6kchp33ca.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAezMLfJ2lp4Pb81XT7VH90X0hCUVEhORg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "869529447045-gohf5h7pbhn6951iboku4qg6kchp33ca.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

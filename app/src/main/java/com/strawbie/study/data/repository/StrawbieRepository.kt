@@ -124,32 +124,45 @@ class StrawbieRepository(
         }
     }
 
-    // ---------------- Accounts (Local Salted SHA-256 Email Auth) ----------------
+    // ---------------- Accounts (Firebase Auth Cloud + Offline Fallback) ----------------
 
     suspend fun registerEmailAccount(name: String, email: String, password: String): AuthResult {
         val cleanEmail = email.trim().lowercase()
         if (!AuthSecurityHelper.isValidEmail(cleanEmail)) {
             return AuthResult.Error("Please enter a valid email address.")
         }
-        if (password.length < 4) {
-            return AuthResult.Error("Password must be at least 4 characters.")
+        if (password.length < 6) {
+            return AuthResult.Error("Password must be at least 6 characters for cloud sync.")
         }
+        val cleanName = name.trim().ifBlank { cleanEmail.substringBefore("@") }
+
+        // Try live Firebase Auth first; gracefully fall back to local salted SHA-256 when offline!
+        val cloudRes = com.strawbie.study.service.FirebaseCloudService.signUpEmail(cleanName, cleanEmail, password)
+        val cloudSession = cloudRes.getOrNull()
+        val provider = if (cloudSession != null) "FIREBASE" else "EMAIL"
+
         val existing = accountDao.getByEmail(cleanEmail)
-        if (existing != null) {
-            return AuthResult.Error("An account with this email already exists — try Sign In.")
+        if (existing == null) {
+            val salt = AuthSecurityHelper.generateSalt()
+            val hash = AuthSecurityHelper.hashPassword(password, salt)
+            accountDao.upsert(
+                UserAccountEntity(
+                    email = cleanEmail,
+                    displayName = cleanName,
+                    passwordHash = hash,
+                    salt = salt,
+                    provider = provider,
+                )
+            )
         }
-        val salt = AuthSecurityHelper.generateSalt()
-        val hash = AuthSecurityHelper.hashPassword(password, salt)
-        val account = UserAccountEntity(
-            email = cleanEmail,
-            displayName = name.trim().ifBlank { cleanEmail.substringBefore("@") },
-            passwordHash = hash,
-            salt = salt,
-            provider = "EMAIL",
+        prefs.setActiveAccount(cleanEmail, cleanName, provider)
+        if (cloudSession != null) {
+            prefs.setFirebaseSession(cloudSession.uid, cloudSession.idToken, cloudSession.refreshToken)
+            runCatching { syncWithFirestoreCloud() }
+        }
+        return AuthResult.Success(
+            UserAccountEntity(cleanEmail, cleanName, "", "", provider = provider)
         )
-        accountDao.upsert(account)
-        prefs.setActiveAccount(account.email, account.displayName, "EMAIL")
-        return AuthResult.Success(account)
     }
 
     suspend fun signInEmailAccount(email: String, password: String): AuthResult {
@@ -157,14 +170,70 @@ class StrawbieRepository(
         if (!AuthSecurityHelper.isValidEmail(cleanEmail)) {
             return AuthResult.Error("Please enter a valid email address.")
         }
+
+        // Try live Firebase Auth first when online!
+        val cloudRes = com.strawbie.study.service.FirebaseCloudService.signInEmail(cleanEmail, password)
+        val cloudSession = cloudRes.getOrNull()
+        if (cloudSession != null) {
+            val salt = AuthSecurityHelper.generateSalt()
+            val hash = AuthSecurityHelper.hashPassword(password, salt)
+            val acct = UserAccountEntity(
+                email = cleanEmail,
+                displayName = cloudSession.displayName.ifBlank { cleanEmail.substringBefore("@") },
+                passwordHash = hash,
+                salt = salt,
+                provider = "FIREBASE",
+            )
+            accountDao.upsert(acct)
+            prefs.setActiveAccount(acct.email, acct.displayName, "FIREBASE")
+            prefs.setFirebaseSession(cloudSession.uid, cloudSession.idToken, cloudSession.refreshToken)
+            runCatching { syncWithFirestoreCloud() }
+            return AuthResult.Success(acct)
+        }
+
+        // Offline fallback using local salted SHA-256 credentials
         val account = accountDao.getByEmail(cleanEmail)
-            ?: return AuthResult.Error("No local account found for $cleanEmail. Tap Sign Up first.")
+            ?: return AuthResult.Error("Sign-in failed (offline or invalid account). Try Sign Up first.")
         val candidateHash = AuthSecurityHelper.hashPassword(password, account.salt)
         if (candidateHash != account.passwordHash) {
             return AuthResult.Error("Incorrect password.")
         }
         prefs.setActiveAccount(account.email, account.displayName, account.provider)
         return AuthResult.Success(account)
+    }
+
+    suspend fun syncWithFirestoreCloud(): com.strawbie.study.service.CloudSyncResult {
+        val p = prefs.prefsFlow.first()
+        if (p.firebaseUid.isBlank() || p.firebaseRefreshToken.isBlank()) {
+            return com.strawbie.study.service.CloudSyncResult(
+                success = false,
+                message = "Sign in with Email to enable Firestore cloud sync",
+            )
+        }
+        var token = p.firebaseIdToken
+        // Refresh ID token cleanly if available
+        com.strawbie.study.service.FirebaseCloudService.refreshIdToken(p.firebaseRefreshToken)
+            .getOrNull()
+            ?.let { (newId, newRefresh) ->
+                token = newId
+                prefs.setFirebaseSession(p.firebaseUid, newId, newRefresh)
+            }
+        val res = com.strawbie.study.service.FirebaseCloudService.syncUserWorkspace(
+            uid = p.firebaseUid,
+            idToken = token,
+            displayName = p.displayName,
+            email = p.activeUserEmail,
+            selectedSceneId = p.selectedSceneId,
+            sparksBalance = p.strawberryBalance,
+            bestStreak = p.bestStreak,
+            ownerEmail = p.activeUserEmail,
+            taskDao = taskDao,
+            recentSessions = focusDao.getAllSessions(),
+        )
+        if (res.success) {
+            prefs.setCloudLastSyncAt(System.currentTimeMillis())
+        }
+        return res
     }
 
     suspend fun continueAsGuest(displayName: String) {
