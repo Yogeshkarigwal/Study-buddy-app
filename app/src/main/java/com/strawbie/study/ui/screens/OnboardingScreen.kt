@@ -100,7 +100,11 @@ fun OnboardingScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        RoomBackdrop(isChillMode = false, roomTheme = "GOLDEN")
+        RoomBackdrop(
+            isChillMode = false,
+            roomTheme = "GOLDEN",
+            selectedSceneId = "BRICK_DAWN",
+        )
 
         Column(
             modifier = Modifier
@@ -123,7 +127,7 @@ fun OnboardingScreen(
                 ) {
                     Image(
                         painter = painterResource(R.drawable.strawbie_avatar),
-                        contentDescription = "Strawbie avatar",
+                        contentDescription = "Studio avatar",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(92.dp)
@@ -131,14 +135,14 @@ fun OnboardingScreen(
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "Welcome to Strawbie",
+                        text = "Welcome to Your Study Lab",
                         style = MaterialTheme.typography.headlineSmall,
                         color = c.textPrimary,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Your cozy, private study room.\nWorks 100% offline — no account needed.",
+                        text = "Your private focus workspace & lo-fi studio.\nWorks 100% offline — no account needed.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = c.textSecondary,
                         textAlign = TextAlign.Center,

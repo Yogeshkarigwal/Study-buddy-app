@@ -176,7 +176,7 @@ fun RoomInspectorScreen(
                 color = Color(0xAA1F1622),
             ) {
                 Text(
-                    text = "🍓 Strawbie's Room · Tap any glowing item (${placedItems.count { it.category == "DESK" || it.category == "CHARM" }} placed)",
+                    text = "⚡ Hardware Studio · Tap any glowing item (${placedItems.count { it.category == "DESK" || it.category == "CHARM" }} placed)",
                     color = Color.White,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),

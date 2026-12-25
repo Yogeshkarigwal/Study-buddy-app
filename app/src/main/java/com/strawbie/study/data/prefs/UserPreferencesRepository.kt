@@ -23,6 +23,8 @@ data class UserPrefs(
     val bestStreak: Int = 0,
     val isChillMode: Boolean = false,
     val activeRoomTheme: String = "GOLDEN",
+    val selectedSceneId: String = "BRICK_DAWN",
+    val autoSceneByMode: Boolean = false,
     val focusPresetMinutes: Int = 25,
     val breakPresetMinutes: Int = 5,
     val timerCompletionAlert: Boolean = true,
@@ -46,6 +48,8 @@ class UserPreferencesRepository(private val context: Context) {
         val BEST_STREAK = intPreferencesKey("best_streak")
         val IS_CHILL_MODE = booleanPreferencesKey("is_chill_mode")
         val ACTIVE_ROOM_THEME = stringPreferencesKey("active_room_theme")
+        val SELECTED_SCENE_ID = stringPreferencesKey("selected_scene_id")
+        val AUTO_SCENE_BY_MODE = booleanPreferencesKey("auto_scene_by_mode")
         val FOCUS_PRESET_MIN = intPreferencesKey("focus_preset_min")
         val BREAK_PRESET_MIN = intPreferencesKey("break_preset_min")
         val TIMER_ALERT = booleanPreferencesKey("timer_completion_alert")
@@ -68,6 +72,8 @@ class UserPreferencesRepository(private val context: Context) {
             bestStreak = p[Keys.BEST_STREAK] ?: 0,
             isChillMode = p[Keys.IS_CHILL_MODE] ?: false,
             activeRoomTheme = p[Keys.ACTIVE_ROOM_THEME] ?: "GOLDEN",
+            selectedSceneId = p[Keys.SELECTED_SCENE_ID] ?: "BRICK_DAWN",
+            autoSceneByMode = p[Keys.AUTO_SCENE_BY_MODE] ?: false,
             focusPresetMinutes = p[Keys.FOCUS_PRESET_MIN] ?: 25,
             breakPresetMinutes = p[Keys.BREAK_PRESET_MIN] ?: 5,
             timerCompletionAlert = p[Keys.TIMER_ALERT] ?: true,
@@ -114,6 +120,14 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setActiveRoomTheme(theme: String) {
         context.dataStore.edit { p -> p[Keys.ACTIVE_ROOM_THEME] = theme }
+    }
+
+    suspend fun setSelectedScene(sceneId: String) {
+        context.dataStore.edit { p -> p[Keys.SELECTED_SCENE_ID] = sceneId }
+    }
+
+    suspend fun setAutoSceneByMode(enabled: Boolean) {
+        context.dataStore.edit { p -> p[Keys.AUTO_SCENE_BY_MODE] = enabled }
     }
 
     suspend fun setTimerPresets(focusMin: Int, breakMin: Int) {

@@ -135,6 +135,8 @@ private fun StrawbieRootApp(viewModel: MainViewModel) {
                 RoomBackdrop(
                     isChillMode = prefs.isChillMode,
                     roomTheme = prefs.activeRoomTheme,
+                    selectedSceneId = prefs.selectedSceneId,
+                    autoSceneByMode = prefs.autoSceneByMode,
                 )
 
                 Scaffold(
@@ -179,6 +181,9 @@ private fun StrawbieRootApp(viewModel: MainViewModel) {
                                 onNextSmartTrack = viewModel::nextSmartRadioTrack,
                                 onLikeCurrentTrack = viewModel::likeCurrentTrack,
                                 onOpenRoomInspector = { inspectingRoom = true },
+                                onSelectScene = viewModel::selectScene,
+                                onNextScene = viewModel::cycleNextScene,
+                                onToggleAutoScene = viewModel::setAutoSceneByMode,
                             )
                             AppTab.REWARDS -> RewardsScreen(
                                 userPrefs = prefs,
@@ -190,6 +195,7 @@ private fun StrawbieRootApp(viewModel: MainViewModel) {
                                 onToggleEquip = viewModel::toggleEquipItem,
                                 onOpenRoomInspector = { inspectingRoom = true },
                                 onOpenMilestoneCard = viewModel::openMilestoneCard,
+                                onSelectScene = viewModel::selectScene,
                             )
                             AppTab.PROFILE -> SettingsScreen(
                                 userPrefs = prefs,
@@ -198,6 +204,8 @@ private fun StrawbieRootApp(viewModel: MainViewModel) {
                                 onUpdateName = viewModel::updateDisplayName,
                                 onUpdateAlerts = viewModel::updateAlertPrefs,
                                 onResetSmartShuffle = viewModel::resetSmartShuffle,
+                                onSelectScene = viewModel::selectScene,
+                                onToggleAutoScene = viewModel::setAutoSceneByMode,
                             )
                         }
                     }

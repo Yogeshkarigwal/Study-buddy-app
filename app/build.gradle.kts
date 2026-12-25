@@ -14,12 +14,21 @@ android {
         applicationId = "com.strawbie.study"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.2.0-phase1-2"
+        versionCode = 2
+        versionName = "0.3.0-custom-lab"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        create("stableUpdate") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
 
@@ -30,12 +39,13 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Uses standard debug signing for consistent, direct sideload updates during testing.
-            signingConfig = signingConfigs.getByName("debug")
+            // Locked to app/debug.keystore so every future APK updates smoothly without conflict.
+            signingConfig = signingConfigs.getByName("stableUpdate")
         }
         debug {
             isDebuggable = true
             applicationIdSuffix = ""
+            signingConfig = signingConfigs.getByName("stableUpdate")
         }
     }
 

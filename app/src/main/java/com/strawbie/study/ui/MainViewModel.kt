@@ -176,6 +176,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repo.prefs.setChillMode(chill) }
     }
 
+    fun selectScene(sceneId: String) {
+        viewModelScope.launch {
+            repo.prefs.setSelectedScene(sceneId)
+            repo.prefs.setAutoSceneByMode(false)
+            val scene = com.strawbie.study.data.model.LabScenes.byId(sceneId)
+            _toastEvents.emit(ToastEvent("Switched art to ${scene.title}"))
+        }
+    }
+
+    fun cycleNextScene() {
+        viewModelScope.launch {
+            val next = com.strawbie.study.data.model.LabScenes.nextAfter(userPrefs.value.selectedSceneId)
+            repo.prefs.setSelectedScene(next.id)
+            repo.prefs.setAutoSceneByMode(false)
+            _toastEvents.emit(ToastEvent("Scene: ${next.title}"))
+        }
+    }
+
+    fun setAutoSceneByMode(enabled: Boolean) {
+        viewModelScope.launch {
+            repo.prefs.setAutoSceneByMode(enabled)
+        }
+    }
+
     fun setTimerPresets(focusMin: Int, breakMin: Int) {
         viewModelScope.launch { repo.prefs.setTimerPresets(focusMin, breakMin) }
     }

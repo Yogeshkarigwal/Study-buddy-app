@@ -70,6 +70,7 @@ fun RewardsScreen(
     onToggleEquip: (ShopItemEntity) -> Unit,
     onOpenRoomInspector: () -> Unit,
     onOpenMilestoneCard: (MilestoneBadgeEntity) -> Unit,
+    onSelectScene: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalStrawbieColors.current
@@ -94,7 +95,7 @@ fun RewardsScreen(
         ) {
             Column {
                 Text(
-                    text = "Rewards & Your Room",
+                    text = "Rewards & Your Studio",
                     style = MaterialTheme.typography.headlineSmall,
                     color = c.textPrimary,
                 )
@@ -118,7 +119,7 @@ fun RewardsScreen(
             }
         }
 
-        // Top Interactive Room Preview Banner (Tap -> Landscape Room Inspector!)
+        // Top Interactive Studio Preview Banner (Tap -> Landscape Room Inspector!)
         Surface(
             shape = RoundedCornerShape(24.dp),
             border = BorderStroke(1.dp, c.borderGlass),
@@ -134,7 +135,7 @@ fun RewardsScreen(
                     painter = painterResource(
                         if (useNight) R.drawable.room_chill_landscape else R.drawable.room_study_landscape
                     ),
-                    contentDescription = "Your Room Preview",
+                    contentDescription = "Your Studio Preview",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -145,7 +146,7 @@ fun RewardsScreen(
                             Brush.verticalGradient(
                                 0f to Color.Transparent,
                                 0.55f to Color(0x40000000),
-                                1f to Color(0xBB1E1620),
+                                1f to Color(0xBB141724),
                             )
                         )
                 )
@@ -176,7 +177,7 @@ fun RewardsScreen(
                         .padding(14.dp),
                 ) {
                     Text(
-                        text = "Strawbie's Room · ${userPrefs.activeRoomTheme.lowercase().replaceFirstChar { it.uppercase() }}",
+                        text = "Hardware Studio · ${userPrefs.activeRoomTheme.lowercase().replaceFirstChar { it.uppercase() }}",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
@@ -188,6 +189,24 @@ fun RewardsScreen(
                     )
                 }
             }
+        }
+
+        // Studio Artwork Switcher (All 6 custom uploaded scenes!)
+        GlassCard(
+            shape = RoundedCornerShape(22.dp),
+            contentPadding = PaddingValues(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = "Your Studio Art (Tap to switch)",
+                style = MaterialTheme.typography.titleSmall,
+                color = c.textPrimary,
+            )
+            Spacer(Modifier.height(8.dp))
+            com.strawbie.study.ui.components.SceneThumbnailStrip(
+                selectedSceneId = userPrefs.selectedSceneId,
+                onSelectScene = { onSelectScene(it.id) },
+            )
         }
 
         // Streak Tracker Card

@@ -68,6 +68,8 @@ fun SettingsScreen(
     onUpdateName: (String) -> Unit,
     onUpdateAlerts: (timer: Boolean, breakAlert: Boolean, vibrate: Boolean, reminders: Boolean) -> Unit,
     onResetSmartShuffle: () -> Unit,
+    onSelectScene: (String) -> Unit,
+    onToggleAutoScene: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalStrawbieColors.current
@@ -122,7 +124,7 @@ fun SettingsScreen(
             ) {
                 Image(
                     painter = painterResource(R.drawable.strawbie_avatar),
-                    contentDescription = "Strawbie",
+                    contentDescription = "Studio avatar",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(56.dp)
@@ -130,7 +132,7 @@ fun SettingsScreen(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = userPrefs.displayName.ifBlank { "Cozy Scholar" },
+                        text = userPrefs.displayName.ifBlank { "Builder" },
                         style = MaterialTheme.typography.titleMedium,
                         color = c.textPrimary,
                     )
@@ -164,6 +166,35 @@ fun SettingsScreen(
                     Text("Save")
                 }
             }
+        }
+
+        // Studio Art Backdrop gallery switcher
+        GlassCard(
+            shape = RoundedCornerShape(24.dp),
+            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = "Studio Backdrop Art",
+                style = MaterialTheme.typography.titleMedium,
+                color = c.textPrimary,
+            )
+            Text(
+                text = "Shift anytime between all 6 custom conceptual scenes.",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.textSecondary,
+            )
+            Spacer(Modifier.height(10.dp))
+            com.strawbie.study.ui.components.SceneThumbnailStrip(
+                selectedSceneId = userPrefs.selectedSceneId,
+                onSelectScene = { onSelectScene(it.id) },
+            )
+            Spacer(Modifier.height(6.dp))
+            ToggleRow(
+                label = "Auto-match Study / Chill lighting",
+                checked = userPrefs.autoSceneByMode,
+                onChange = onToggleAutoScene,
+            )
         }
 
         // Permissions & Background Reliability (great for Samsung One UI 8.5 / Android 16)

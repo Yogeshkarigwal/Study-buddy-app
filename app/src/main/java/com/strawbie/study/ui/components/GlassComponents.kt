@@ -116,28 +116,34 @@ fun GlassPill(
 fun RoomBackdrop(
     isChillMode: Boolean,
     roomTheme: String,
+    selectedSceneId: String = "BRICK_DAWN",
+    autoSceneByMode: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val useMidnightArt = isChillMode || roomTheme == "MIDNIGHT"
+    val effectiveSceneId = if (autoSceneByMode) {
+        if (isChillMode || roomTheme == "MIDNIGHT") "PROBING" else "BRICK_DAWN"
+    } else {
+        selectedSceneId
+    }
+    val scene = com.strawbie.study.data.model.LabScenes.byId(effectiveSceneId)
+    val useDarkOverlay = isChillMode || scene.isNight || roomTheme == "MIDNIGHT"
     val themeTint = when {
-        isChillMode -> Color(0x40120E28)
-        roomTheme == "SAKURA" -> Color(0x28FFB2C4)
-        roomTheme == "MATCHA" -> Color(0x24A8D5B2)
-        roomTheme == "MIDNIGHT" -> Color(0x34151133)
+        isChillMode -> Color(0x36121426)
+        roomTheme == "SAKURA" -> Color(0x22FFB2C4)
+        roomTheme == "MATCHA" -> Color(0x20A8D5B2)
+        roomTheme == "MIDNIGHT" -> Color(0x2C151830)
         else -> Color(0x10FFE2C2)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
         Crossfade(
-            targetState = useMidnightArt,
-            animationSpec = tween(700),
-            label = "room_art_crossfade",
-        ) { night ->
+            targetState = scene.drawableRes,
+            animationSpec = tween(550),
+            label = "scene_art_crossfade",
+        ) { resId ->
             Image(
-                painter = painterResource(
-                    id = if (night) R.drawable.room_chill_portrait else R.drawable.room_study_portrait
-                ),
-                contentDescription = "Strawbie's cozy study room",
+                painter = painterResource(id = resId),
+                contentDescription = scene.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -150,22 +156,22 @@ fun RoomBackdrop(
                 .background(themeTint)
         )
 
-        // Subtle atmospheric readability gradient top/bottom so glass UI pops effortlessly
+        // Subtle atmospheric readability gradient top/bottom so frosted glass UI pops cleanly
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.0f to (if (useMidnightArt) Color(0x99120E26) else Color(0x66FFF4EB)),
+                        0.0f to (if (useDarkOverlay) Color(0x9E121424) else Color(0x66FFF4EB)),
                         0.32f to Color.Transparent,
-                        0.72f to Color.Transparent,
-                        1.0f to (if (useMidnightArt) Color(0xAA100C22) else Color(0x70FFF0E5)),
+                        0.70f to Color.Transparent,
+                        1.0f to (if (useDarkOverlay) Color(0xB30F1220) else Color(0x78FFF0E5)),
                     )
                 )
         )
 
-        // Ambient floating particles (sunlight motes in Study Mode, fireflies in Chill Mode)
-        AmbientRoomParticles(isNight = useMidnightArt)
+        // Ambient floating particles (subtle golden dust / studio sparks)
+        AmbientRoomParticles(isNight = useDarkOverlay)
     }
 }
 

@@ -6,8 +6,9 @@ A cozy, private, **100% offline-ready** AI study companion built with **Kotlin +
 
 Go to the [`version/`](version/) folder and tap the latest `.apk` file to download and install directly on your phone.
 
-- **Latest build:** `version/strawbie-v0.2.0-phase1-2.apk`
-- See [`version/README.md`](version/README.md) for install steps on Samsung One UI 8.5 / Android 16.
+- **Latest build:** `version/strawbie-v0.3.0-custom-lab.apk` (`versionCode = 2` — seamless in-place **Update** over v0.2.0!)
+- **Artwork:** Uses your **6 custom hardware-studio conceptual illustrations** (switchable anytime) + matching day/night landscape studios, avatar, and amber microchip app logo.
+- See [`version/README.md`](version/README.md) for install / update steps on Samsung One UI 8.5 / Android 16.
 
 ## Completed Features
 

@@ -2,22 +2,31 @@
 
 Direct downloadable APKs tested for **Samsung Galaxy M34 (One UI 8.5 / Android 16)**.
 
-## Latest Version
-- **`strawbie-v0.2.0-phase1-2.apk`** — Phase 1 & Phase 2 complete (100% offline-ready)
+> **Seamless In-Place Updates:** Every APK in this folder keeps the same package ID (`com.strawbie.study`), the same committed signing certificate (`app/debug.keystore`, SHA-256 `6D:7E:A8:6E:...`), and a strictly incremented `versionCode`. Installing a newer APK automatically shows **Update** (never creates a second app) and keeps all your tasks, streaks, strawberries, and settings!
 
-## How to Install on Samsung Galaxy M34 (One UI 8.5 / Android 16)
-1. Open this private repo on GitHub (or GitHub Mobile) and tap **`strawbie-v0.2.0-phase1-2.apk`**.
+## Latest Version
+- **`strawbie-v0.3.0-custom-lab.apk`** (`versionCode = 2`) — Custom hardware founder conceptual artwork, **6 selectable studio scenes**, brand-new matching app logo, and zero girl artwork anywhere.
+
+## Previous Versions
+- `strawbie-v0.2.0-phase1-2.apk` (`versionCode = 1`) — Initial Phase 1 & Phase 2 release.
+
+## How to Install / Update on Samsung Galaxy M34 (One UI 8.5 / Android 16)
+1. Open this private repo on GitHub (or GitHub Mobile) and tap **`strawbie-v0.3.0-custom-lab.apk`**.
 2. Tap **Download / View Raw** to save the APK to your **Downloads** folder.
-3. Open **My Files → Downloads** and tap **`strawbie-v0.2.0-phase1-2.apk`**.
-4. If prompted, allow **Install unknown apps** for My Files / Chrome, then tap **Install**.
-5. After opening Strawbie, go to **Profile → Permissions & Always-On Background** and tap:
-   - **Notifications & Live Timer** → *Allow*
-   - **Exact Task Reminders** → *Allow*
-   - **Unrestricted Battery (One UI)** → *Allow* (prevents Samsung One UI from closing your timer or Strawbie Radio while your screen is locked!)
+3. Open **My Files → Downloads** and tap **`strawbie-v0.3.0-custom-lab.apk`**.
+4. Tap **Update** (if v0.2.0 is already installed) or **Install**. All existing data is preserved.
 
 ## Changelog
 
-### v0.2.0-phase1-2
-- **Phase 1:** Cozy animated anime study room (`Study` & `Chill` modes), Onboarding with 13+ gate, Glass Focus Timer (Pomodoro + Open-Ended + persistent ongoing notification), Daily "My List" with 4:00 AM reset, emoji picker, reminders, Undo delete, and local Room database.
-- **Phase 2:** Offline **Strawbie Radio** (6 synthesized dreamwave/lo-fi tracks in compact OGG Vorbis via Media3 ExoPlayer with Smart Shuffle & like/skip learning), Strawberry economy (20/day cap), Streaks & Weekly tracker, Day 7/30/100/365 milestone badges & celebration cards, Shop & Inventory (Desk items, Charms, Songs, Room Themes), and **full-screen landscape Interactive Room Inspector**.
-- **Offline:** Zero `INTERNET` permission required in Phase 1–2 — works smoothly even on a train with no signal.
+### v0.3.0-custom-lab (versionCode 2)
+- **Seamless Update Signing:** Locked signing to committed `app/debug.keystore` matching v0.2.0's exact SHA-256 certificate so every future release installs cleanly as an **Update**.
+- **All 6 Custom Scenes Added & Switchable:** Replaced all girl artwork with your 6 uploaded hardware-studio illustrations (`Brick Loft Dawn`, `Whiteboard Sprint`, `Midnight Lab`, `City Lights Focus`, `Blueprint Dusk`, `Firmware Night`).
+- **Scene Switcher in 3 Places:**
+  - Quick **🎨 Scene** pill directly on the main Hub screen (opens visual gallery + **Next** button).
+  - **Rewards → Your Studio Art** horizontal thumbnail strip.
+  - **Profile → Studio Backdrop Art** gallery + **Auto-match Study/Chill lighting** toggle.
+- **Matching Conceptual Landscapes & Avatar:** Generated matching wide 16:9 Day & Night Hardware Studio views for the Landscape Inspector plus matching close-up avatar portrait (zero girl artwork anywhere).
+- **New App Logo:** Redesigned launcher icon (adaptive + round + square) featuring your custom founder portrait framed in a glowing amber microchip circuit ring on deep slate navy (`#1B2234`).
+
+### v0.2.0-phase1-2 (versionCode 1)
+- Phase 1 & Phase 2 core offline productivity app, Glass Focus Timer with live notification, 4:00 AM My List, offline Strawbie Radio (6 tracks), Strawberry economy, Streaks, Shop, and Landscape Room Inspector.

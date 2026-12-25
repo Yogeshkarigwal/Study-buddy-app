@@ -133,6 +133,9 @@ fun RoomHubScreen(
     onNextSmartTrack: () -> Unit,
     onLikeCurrentTrack: () -> Unit,
     onOpenRoomInspector: () -> Unit,
+    onSelectScene: (String) -> Unit,
+    onNextScene: () -> Unit,
+    onToggleAutoScene: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalStrawbieColors.current
@@ -141,6 +144,7 @@ fun RoomHubScreen(
     var showOfflineChatSheet by remember { mutableStateOf(false) }
     var showPlaylist by remember { mutableStateOf(false) }
     var showLocketPreview by remember { mutableStateOf(false) }
+    var showSceneSheet by remember { mutableStateOf(false) }
 
     val earnedToday = todayEconomy?.strawberriesEarned ?: 0
     val pendingTasks = tasks.filter { !it.isCompleted }
@@ -243,6 +247,11 @@ fun RoomHubScreen(
             GlassPill(
                 leadingEmoji = "🔥",
                 text = "${streak.currentStreak}d streak",
+            )
+            GlassPill(
+                leadingEmoji = "🎨",
+                text = "Scene · ${com.strawbie.study.data.model.LabScenes.byId(userPrefs.selectedSceneId).title}",
+                onClick = { showSceneSheet = true },
             )
             GlassPill(
                 leadingEmoji = "🔒",
@@ -461,6 +470,25 @@ fun RoomHubScreen(
                 showCustomTimerDialog = false
             },
         )
+    }
+
+    // Scene Gallery Bottom Sheet (Shift between all 6 custom scenes!)
+    if (showSceneSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showSceneSheet = false },
+            containerColor = if (c.isDark) Color(0xFF1A1E30) else Color(0xFFFFF8F3),
+        ) {
+            com.strawbie.study.ui.components.SceneGallerySheetContent(
+                selectedSceneId = userPrefs.selectedSceneId,
+                autoSceneByMode = userPrefs.autoSceneByMode,
+                onSelectScene = {
+                    onSelectScene(it.id)
+                    showSceneSheet = false
+                },
+                onNextScene = { onNextScene() },
+                onToggleAutoMode = onToggleAutoScene,
+            )
+        }
     }
 
     // Offline Quick Actions / Phase 3 AI Preview sheet
